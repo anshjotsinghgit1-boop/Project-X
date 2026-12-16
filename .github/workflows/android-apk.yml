@@ -45,21 +45,12 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Configure Android export and debug signing
-        run: |
-          keytool -genkeypair -v \
-            -keystore /tmp/projectx-debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Project X,C=IN"
-          mkdir -p "$HOME/.config/godot"
-          echo '[gd_resource type="EditorSettings" format=3]' > "$HOME/.config/godot/editor_settings-4.tres"
-          echo '[resource]' >> "$HOME/.config/godot/editor_settings-4.tres"
-          echo "export/android/android_sdk_path = \"$ANDROID_HOME\"" >> "$HOME/.config/godot/editor_settings-4.tres"
-          echo "export/android/java_sdk_path = \"$JAVA_HOME\"" >> "$HOME/.config/godot/editor_settings-4.tres"
-
+      - name: Create debug signing key
+        run: >-
+          keytool -genkeypair -v -keystore /tmp/projectx-debug.keystore
+          -storepass android -alias androiddebugkey -keypass android
+          -keyalg RSA -keysize 2048 -validity 10000
+          -dname 'CN=Android Debug,O=Project X,C=IN'
       - name: Import project
         run: "$GODOT_BIN" --headless --editor --path . --quit
 
