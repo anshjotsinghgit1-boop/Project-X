@@ -55,12 +55,10 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Project X,C=IN"
           mkdir -p "$HOME/.config/godot"
-          printf '%s\n' \
-            '[gd_resource type="EditorSettings" format=3]' \
-            '[resource]' \
-            "export/android/android_sdk_path = \"$ANDROID_HOME\"" \
-            "export/android/java_sdk_path = \"$JAVA_HOME\"" \
-            > "$HOME/.config/godot/editor_settings-4.tres"
+          echo '[gd_resource type="EditorSettings" format=3]' > "$HOME/.config/godot/editor_settings-4.tres"
+          echo '[resource]' >> "$HOME/.config/godot/editor_settings-4.tres"
+          echo "export/android/android_sdk_path = \"$ANDROID_HOME\"" >> "$HOME/.config/godot/editor_settings-4.tres"
+          echo "export/android/java_sdk_path = \"$JAVA_HOME\"" >> "$HOME/.config/godot/editor_settings-4.tres"
 
       - name: Import project
         run: "$GODOT_BIN" --headless --editor --path . --quit
