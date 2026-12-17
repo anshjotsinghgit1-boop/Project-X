@@ -74,6 +74,16 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Project X,C=IN"
 
+      - name: Generate properly weighted animated character
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check numpy pygltflib
+          python3 auto_rig.py
+          python3 fix_animation.py
+          python3 fix_walk.py
+          python3 build_walk.py
+
       - name: Import project and reject script errors
         shell: bash
         run: |
