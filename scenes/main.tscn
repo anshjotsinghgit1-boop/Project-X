@@ -26,7 +26,7 @@ tonemap_mode = 2
 script = ExtResource("1_world")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 2, 0)
+position = Vector3(-21, 2, -21)
 script = ExtResource("2_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
