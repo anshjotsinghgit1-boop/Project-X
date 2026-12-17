@@ -87,9 +87,12 @@ func _physics_process(delta: float) -> void:
 
     if current_vehicle != null:
         if direction.length_squared() > 0.001:
+            current_vehicle.set_meta("drive_speed", vehicle_speed)
             var vehicle_yaw := atan2(-direction.x, -direction.z)
             rotation.y = lerp_angle(rotation.y, vehicle_yaw, min(1.0, 5.0 * delta))
             global_position += direction * vehicle_speed * delta
+        else:
+            current_vehicle.set_meta("drive_speed", 0.0)
         current_vehicle.global_position = global_position
         current_vehicle.rotation.y = rotation.y
         velocity = Vector3.ZERO
