@@ -190,6 +190,7 @@ func _build_character() -> void:
 
     character_root = Node3D.new()
     character_root.name = "CharacterModel"
+    character_root.position = Vector3(0.0, -0.9, 0.0)
     add_child(character_root)
 
     var character_scene := load("res://assets/characters/71093_walk_test.glb") as PackedScene
