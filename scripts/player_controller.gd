@@ -26,6 +26,10 @@ var city_world: Node
 var punch_timer := 0.0
 var punch_cooldown := 0.0
 var vehicle_speed := 13.0
+var health := 100.0
+var power := 0.0
+var power_active_timer := 0.0
+var is_in_vehicle := false
 
 @onready var pivot: Node3D = $CameraPivot
 
@@ -58,6 +62,7 @@ func _physics_process(delta: float) -> void:
         velocity.y = 0.0
     punch_timer = maxf(0.0, punch_timer - delta)
     punch_cooldown = maxf(0.0, punch_cooldown - delta)
+    power_active_timer = maxf(0.0, power_active_timer - delta)
 
     var input_vector := Vector2(
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
@@ -76,6 +81,8 @@ func _physics_process(delta: float) -> void:
     var sprinting := Input.is_key_pressed(KEY_SHIFT)
     if hud != null:
         sprinting = sprinting or hud.get_sprint_pressed()
+    if power_active_timer > 0.0:
+        sprinting = true
     var input_strength := input_vector.length()
 
     if current_vehicle != null:
@@ -89,7 +96,8 @@ func _physics_process(delta: float) -> void:
     else:
         if input_strength > 0.05 and direction.length_squared() > 0.001:
             var gait_multiplier := sprint_gait_multiplier if sprinting else 1.0
-            var stride_speed := _get_walk_cycle_speed() * gait_multiplier * input_strength
+            var power_multiplier := 1.65 if power_active_timer > 0.0 else 1.0
+            var stride_speed := _get_walk_cycle_speed() * gait_multiplier * power_multiplier * input_strength
             velocity.x = direction.x * stride_speed
             velocity.z = direction.z * stride_speed
             var target_yaw := atan2(-direction.x, -direction.z)
@@ -106,6 +114,7 @@ func request_enter_exit_vehicle() -> void:
         var old_vehicle := current_vehicle
         old_vehicle.set_meta("player_controlled", false)
         current_vehicle = null
+        is_in_vehicle = false
         global_position = old_vehicle.global_position + Vector3(cos(rotation.y) * 2.2, 0.0, sin(rotation.y) * 2.2)
         character_root.visible = true
         var body_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
@@ -116,6 +125,7 @@ func request_enter_exit_vehicle() -> void:
         var found: Node3D = city_world.find_nearest_car(global_position, 5.5)
         if found != null:
             current_vehicle = found
+            is_in_vehicle = true
             found.set_meta("player_controlled", true)
             global_position = found.global_position
             rotation.y = found.rotation.y
@@ -131,7 +141,27 @@ func request_punch() -> void:
     punch_cooldown = 0.55
     if city_world != null and city_world.has_method("react_to_punch"):
         var forward := Vector3(sin(rotation.y), 0.0, -cos(rotation.y))
-        city_world.react_to_punch(global_position, forward)
+        if city_world.react_to_punch(global_position, forward):
+            add_power(18.0)
+
+func take_damage(amount: float) -> void:
+    health = maxf(0.0, health - amount)
+    if health <= 0.0:
+        health = 100.0
+        global_position = Vector3(-21, 2, -21)
+        if current_vehicle != null:
+            current_vehicle.set_meta("player_controlled", false)
+            current_vehicle = null
+            is_in_vehicle = false
+            character_root.visible = true
+
+func add_power(amount: float) -> void:
+    power = clampf(power + amount, 0.0, 100.0)
+
+func request_power() -> void:
+    if power >= 100.0 and power_active_timer <= 0.0:
+        power = 0.0
+        power_active_timer = 5.0
 
 func _build_character() -> void:
     var old_visual := get_node_or_null("Visual")
