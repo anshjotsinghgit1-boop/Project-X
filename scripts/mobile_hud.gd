@@ -13,6 +13,8 @@ var joystick_knob: ColorRect
 var diagnostic_label: Label
 var touch_status := "waiting for touch"
 var diagnostic_timer := 0.0
+var default_joystick_position := Vector2.ZERO
+const JOYSTICK_RADIUS := 66.0
 
 func _ready() -> void:
     layer = 10
@@ -20,6 +22,7 @@ func _ready() -> void:
 
 func _build_hud() -> void:
     var screen := get_viewport().get_visible_rect().size
+    default_joystick_position = Vector2(28, screen.y - 182)
 
     diagnostic_label = Label.new()
     diagnostic_label.name = "LiveDiagnostics"
@@ -54,7 +57,7 @@ func _build_hud() -> void:
     _add_visual_button("JUMP", Vector2(-122, -126), Vector2(-20, -30), Color(0.10, 0.48, 0.27, 0.94))
 
     var hint := Label.new()
-    hint.text = "MOVE: LEFT JOYSTICK     LOOK: DRAG RIGHT"
+    hint.text = "MOVE: LEFT SIDE     LOOK: DRAG WITH SECOND FINGER"
     hint.position = Vector2(16, 14)
     hint.add_theme_font_size_override("font_size", 15)
     hint.add_theme_color_override("font_color", Color.WHITE)
@@ -121,49 +124,93 @@ func _input(event: InputEvent) -> void:
     var screen := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x > screen.x - 145 and event.position.y > screen.y - 160:
-                touch_status = "JUMP touch detected"
+            if _is_jump_zone(event.position, screen) and jump_touch_id == -1:
                 jump_touch_id = event.index
                 jump_requested = true
-            elif event.position.x > screen.x - 270 and event.position.x <= screen.x - 145 and event.position.y > screen.y - 145:
-                touch_status = "SPRINT touch detected"
+                touch_status = "JUMP touch detected"
+            elif _is_sprint_zone(event.position, screen) and sprint_touch_id == -1:
                 sprint_touch_id = event.index
                 sprint_pressed = true
-            elif event.position.x < screen.x * 0.55 and event.position.y > screen.y * 0.35 and move_touch_id == -1:
-                touch_status = "MOVE touch detected"
+                touch_status = "SPRINT touch detected"
+            elif move_touch_id == -1 and event.position.x < screen.x * 0.62 and event.position.y > screen.y * 0.30:
                 move_touch_id = event.index
-                move_origin = Vector2(min(105.0, screen.x * 0.22), screen.y - 105.0)
-                _update_move(event.position)
-            elif event.position.x >= screen.x * 0.55 and look_touch_id == -1:
-                touch_status = "LOOK touch detected"
-                look_touch_id = event.index
-        else:
-            touch_status = "touch released"
-            if event.index == move_touch_id:
-                move_touch_id = -1
+                move_origin = event.position
                 move_vector = Vector2.ZERO
-                _center_knob()
-            if event.index == look_touch_id:
-                look_touch_id = -1
-            if event.index == jump_touch_id:
-                jump_touch_id = -1
-            if event.index == sprint_touch_id:
-                sprint_touch_id = -1
-                sprint_pressed = false
+                _place_joystick(move_origin)
+                touch_status = "MOVE touch detected"
+            elif look_touch_id == -1:
+                look_touch_id = event.index
+                touch_status = "LOOK touch detected"
+        else:
+            _release_touch(event.index)
     elif event is InputEventScreenDrag:
         if event.index == move_touch_id:
-            touch_status = "MOVE drag detected"
             _update_move(event.position)
+            touch_status = "MOVE drag detected"
         elif event.index == look_touch_id:
             var player := get_parent().get_node_or_null("Player")
             if player != null:
                 player.add_touch_look(event.relative)
+                touch_status = "LOOK drag detected"
+
+func _is_jump_zone(point: Vector2, screen: Vector2) -> bool:
+    return point.x > screen.x - 145.0 and point.y > screen.y - 160.0
+
+func _is_sprint_zone(point: Vector2, screen: Vector2) -> bool:
+    return point.x > screen.x - 270.0 and point.x <= screen.x - 145.0 and point.y > screen.y - 145.0
+
+func _release_touch(index: int) -> void:
+    touch_status = "touch released"
+    if index == move_touch_id:
+        move_touch_id = -1
+        move_vector = Vector2.ZERO
+        _restore_joystick()
+    if index == look_touch_id:
+        look_touch_id = -1
+    if index == jump_touch_id:
+        jump_touch_id = -1
+    if index == sprint_touch_id:
+        sprint_touch_id = -1
+        sprint_pressed = false
+
+func _place_joystick(center: Vector2) -> void:
+    joystick_base.position = center - joystick_base.size * 0.5
+    joystick_base.anchor_left = 0.0
+    joystick_base.anchor_right = 0.0
+    joystick_base.anchor_top = 0.0
+    joystick_base.anchor_bottom = 0.0
+    joystick_knob.anchor_left = 0.0
+    joystick_knob.anchor_right = 0.0
+    joystick_knob.anchor_top = 0.0
+    joystick_knob.anchor_bottom = 0.0
+    _center_knob()
+
+func _restore_joystick() -> void:
+    var screen := get_viewport().get_visible_rect().size
+    joystick_base.anchor_left = 0.0
+    joystick_base.anchor_right = 0.0
+    joystick_base.anchor_top = 0.0
+    joystick_base.anchor_bottom = 0.0
+    joystick_base.position = Vector2(28.0, screen.y - 182.0)
+    _center_knob()
 
 func _update_move(point: Vector2) -> void:
     var delta := point - move_origin
-    move_vector = Vector2(delta.x / 62.0, delta.y / 62.0).limit_length(1.0)
-    joystick_knob.position = move_origin + move_vector * 62.0 - joystick_knob.size * 0.5
+    move_vector = Vector2(delta.x / JOYSTICK_RADIUS, delta.y / JOYSTICK_RADIUS).limit_length(1.0)
+    joystick_knob.position = move_origin + move_vector * JOYSTICK_RADIUS - joystick_knob.size * 0.5
 
 func _center_knob() -> void:
     if joystick_knob != null and joystick_base != null:
-        joystick_knob.position = joystick_base.global_position + joystick_base.size * 0.5 - joystick_knob.size * 0.5
+        joystick_knob.position = joystick_base.position + joystick_base.size * 0.5 - joystick_knob.size * 0.5
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        move_touch_id = -1
+        look_touch_id = -1
+        jump_touch_id = -1
+        sprint_touch_id = -1
+        move_vector = Vector2.ZERO
+        jump_requested = false
+        sprint_pressed = false
+        if joystick_base != null:
+            _restore_joystick()
