@@ -6,10 +6,16 @@ extends CharacterBody3D
 @export var touch_look_sensitivity := 0.003
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var camera_pitch := -0.12
+var camera_pitch := -0.20
 var hud: Node
 var character_root: Node3D
 var debug_input_vector := Vector2.ZERO
+var animation_clock := 0.0
+var left_arm_pivot: Node3D
+var right_arm_pivot: Node3D
+var left_leg_pivot: Node3D
+var right_leg_pivot: Node3D
+var torso_mesh: MeshInstance3D
 
 @onready var pivot: Node3D = $CameraPivot
 
@@ -24,7 +30,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func add_touch_look(delta: Vector2) -> void:
     rotate_y(-delta.x * touch_look_sensitivity)
-    camera_pitch = clamp(camera_pitch - delta.y * touch_look_sensitivity, -0.65, 0.22)
+    camera_pitch = clamp(camera_pitch - delta.y * touch_look_sensitivity, -0.72, 0.18)
     pivot.rotation.x = camera_pitch
 
 func _physics_process(delta: float) -> void:
@@ -59,14 +65,14 @@ func _physics_process(delta: float) -> void:
     if direction.length_squared() > 0.001:
         velocity.x = direction.x * speed
         velocity.z = direction.z * speed
-        if input_vector.y < -0.18:
-            var target_yaw := atan2(-direction.x, -direction.z)
-            rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 8.0 * delta))
+        var target_yaw := atan2(-direction.x, -direction.z)
+        rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 9.0 * delta))
     else:
         velocity.x = move_toward(velocity.x, 0.0, move_speed * 10.0 * delta)
         velocity.z = move_toward(velocity.z, 0.0, move_speed * 10.0 * delta)
 
     move_and_slide()
+    _animate_character(delta, Vector2(velocity.x, velocity.z).length(), sprinting)
 
 func _build_character() -> void:
     var old_visual := get_node_or_null("Visual")
@@ -77,18 +83,47 @@ func _build_character() -> void:
     character_root.name = "CharacterModel"
     add_child(character_root)
 
-    _part("Torso", CapsuleMesh.new(), Vector3(0, -0.02, 0), Vector3(0.30, 0.43, 0.20), Color(0.08, 0.25, 0.68))
-    _part("Neck", CylinderMesh.new(), Vector3(0, 0.43, 0), Vector3(0.11, 0.10, 0.11), Color(0.66, 0.45, 0.32))
-    _part("Head", SphereMesh.new(), Vector3(0, 0.66, 0), Vector3(0.23, 0.25, 0.22), Color(0.72, 0.51, 0.37))
-    _part("Hair", SphereMesh.new(), Vector3(0, 0.80, 0.015), Vector3(0.235, 0.13, 0.225), Color(0.075, 0.055, 0.045))
-    _part("LeftArm", CapsuleMesh.new(), Vector3(-0.35, -0.06, 0), Vector3(0.105, 0.34, 0.105), Color(0.72, 0.51, 0.37))
-    _part("RightArm", CapsuleMesh.new(), Vector3(0.35, -0.06, 0), Vector3(0.105, 0.34, 0.105), Color(0.72, 0.51, 0.37))
-    _part("LeftLeg", CapsuleMesh.new(), Vector3(-0.14, -0.57, 0), Vector3(0.13, 0.34, 0.13), Color(0.10, 0.12, 0.17))
-    _part("RightLeg", CapsuleMesh.new(), Vector3(0.14, -0.57, 0), Vector3(0.13, 0.34, 0.13), Color(0.10, 0.12, 0.17))
-    _part("LeftShoe", BoxMesh.new(), Vector3(-0.14, -0.84, -0.055), Vector3(0.17, 0.09, 0.29), Color(0.035, 0.04, 0.05))
-    _part("RightShoe", BoxMesh.new(), Vector3(0.14, -0.84, -0.055), Vector3(0.17, 0.09, 0.29), Color(0.035, 0.04, 0.05))
+    # Layered outfit and shaped torso.
+    torso_mesh = _part("Jacket", CapsuleMesh.new(), Vector3(0, 0.02, 0), Vector3(0.34, 0.47, 0.23), Color(0.055, 0.19, 0.48))
+    _part("Shirt", BoxMesh.new(), Vector3(0, 0.02, -0.012), Vector3(0.19, 0.48, 0.235), Color(0.82, 0.84, 0.88))
+    _part("Belt", BoxMesh.new(), Vector3(0, -0.36, 0), Vector3(0.43, 0.075, 0.25), Color(0.12, 0.09, 0.07))
+    _part("Neck", CylinderMesh.new(), Vector3(0, 0.43, 0), Vector3(0.115, 0.12, 0.115), Color(0.58, 0.37, 0.27))
+    _part("Head", SphereMesh.new(), Vector3(0, 0.68, 0), Vector3(0.235, 0.27, 0.225), Color(0.68, 0.47, 0.34))
+    _part("HairCap", SphereMesh.new(), Vector3(0, 0.82, 0.015), Vector3(0.242, 0.145, 0.232), Color(0.045, 0.035, 0.03))
+    _part("HairFront", BoxMesh.new(), Vector3(0, 0.79, -0.19), Vector3(0.34, 0.09, 0.09), Color(0.045, 0.035, 0.03))
+    _part("LeftEar", SphereMesh.new(), Vector3(-0.235, 0.67, 0), Vector3(0.055, 0.085, 0.07), Color(0.62, 0.40, 0.30))
+    _part("RightEar", SphereMesh.new(), Vector3(0.235, 0.67, 0), Vector3(0.055, 0.085, 0.07), Color(0.62, 0.40, 0.30))
+    _part("LeftEye", SphereMesh.new(), Vector3(-0.085, 0.70, -0.202), Vector3(0.025, 0.035, 0.018), Color(0.025, 0.02, 0.018))
+    _part("RightEye", SphereMesh.new(), Vector3(0.085, 0.70, -0.202), Vector3(0.025, 0.035, 0.018), Color(0.025, 0.02, 0.018))
+    _part("Nose", SphereMesh.new(), Vector3(0, 0.645, -0.222), Vector3(0.035, 0.05, 0.035), Color(0.60, 0.39, 0.29))
+    _part("LeftShoe", BoxMesh.new(), Vector3(-0.14, -0.84, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
+    _part("RightShoe", BoxMesh.new(), Vector3(0.14, -0.84, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
+    _part("LeftSole", BoxMesh.new(), Vector3(-0.14, -0.89, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
+    _part("RightSole", BoxMesh.new(), Vector3(0.14, -0.89, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
 
-func _part(label: String, mesh: Mesh, pos: Vector3, scale_value: Vector3, tint: Color) -> void:
+    left_arm_pivot = _make_pivot("LeftArmPivot", Vector3(-0.36, 0.29, 0))
+    right_arm_pivot = _make_pivot("RightArmPivot", Vector3(0.36, 0.29, 0))
+    _part_on(left_arm_pivot, "Sleeve", CapsuleMesh.new(), Vector3(0, -0.19, 0), Vector3(0.115, 0.26, 0.12), Color(0.045, 0.15, 0.40))
+    _part_on(left_arm_pivot, "Hand", SphereMesh.new(), Vector3(0, -0.40, -0.005), Vector3(0.085, 0.095, 0.08), Color(0.68, 0.47, 0.34))
+    _part_on(right_arm_pivot, "Sleeve", CapsuleMesh.new(), Vector3(0, -0.19, 0), Vector3(0.115, 0.26, 0.12), Color(0.045, 0.15, 0.40))
+    _part_on(right_arm_pivot, "Hand", SphereMesh.new(), Vector3(0, -0.40, -0.005), Vector3(0.085, 0.095, 0.08), Color(0.68, 0.47, 0.34))
+
+    left_leg_pivot = _make_pivot("LeftLegPivot", Vector3(-0.14, -0.34, 0))
+    right_leg_pivot = _make_pivot("RightLegPivot", Vector3(0.14, -0.34, 0))
+    _part_on(left_leg_pivot, "Trousers", CapsuleMesh.new(), Vector3(0, -0.27, 0), Vector3(0.135, 0.36, 0.14), Color(0.075, 0.085, 0.12))
+    _part_on(right_leg_pivot, "Trousers", CapsuleMesh.new(), Vector3(0, -0.27, 0), Vector3(0.135, 0.36, 0.14), Color(0.075, 0.085, 0.12))
+
+func _make_pivot(label: String, pos: Vector3) -> Node3D:
+    var node := Node3D.new()
+    node.name = label
+    node.position = pos
+    character_root.add_child(node)
+    return node
+
+func _part(label: String, mesh: Mesh, pos: Vector3, scale_value: Vector3, tint: Color) -> MeshInstance3D:
+    return _part_on(character_root, label, mesh, pos, scale_value, tint)
+
+func _part_on(parent: Node3D, label: String, mesh: Mesh, pos: Vector3, scale_value: Vector3, tint: Color) -> MeshInstance3D:
     var item := MeshInstance3D.new()
     item.name = label
     item.mesh = mesh
@@ -96,6 +131,23 @@ func _part(label: String, mesh: Mesh, pos: Vector3, scale_value: Vector3, tint: 
     item.scale = scale_value
     var material := StandardMaterial3D.new()
     material.albedo_color = tint
-    material.roughness = 0.78
+    material.roughness = 0.72
     item.material_override = material
-    character_root.add_child(item)
+    parent.add_child(item)
+    return item
+
+func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) -> void:
+    if character_root == null:
+        return
+    var moving := horizontal_speed > 0.35
+    var rate := 11.0 if sprinting else 8.0
+    if moving:
+        animation_clock += delta * rate
+    var swing := sin(animation_clock) * (0.72 if sprinting else 0.48) if moving else 0.0
+    left_leg_pivot.rotation.x = swing
+    right_leg_pivot.rotation.x = -swing
+    left_arm_pivot.rotation.x = -swing * 0.78
+    right_arm_pivot.rotation.x = swing * 0.78
+    character_root.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.018 if moving else 0.0
+    if torso_mesh != null:
+        torso_mesh.rotation.z = sin(animation_clock * 2.0) * 0.025 if moving else 0.0
