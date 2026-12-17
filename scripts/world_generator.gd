@@ -71,8 +71,9 @@ func _make_materials() -> void:
         building_materials.append(mat)
     window_material = _material(Color(0.10, 0.22, 0.29), 0.28)
     trim_material = _material(Color(0.82, 0.78, 0.68))
-    road_material = _material(Color(0.105, 0.115, 0.125))
-    sidewalk_material = _material(Color(0.48, 0.48, 0.45))
+    # Realistic charcoal asphalt, warm concrete pavements and crisp road paint.
+    road_material = _material(Color(0.16, 0.17, 0.18), 0.98)
+    sidewalk_material = _material(Color(0.58, 0.57, 0.53), 0.92)
 
 func _material(color: Color, rough: float = 0.85) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()
@@ -93,10 +94,34 @@ func _build_city() -> void:
         _add_box("Sidewalk_EW_B", Vector3(span + road_width, 0.24, 2.2), Vector3(0, 0.13, p + road_width * 0.5 + 1.1), sidewalk_material, false)
         _add_box("Sidewalk_NS_A", Vector3(2.2, 0.24, span + road_width), Vector3(p - road_width * 0.5 - 1.1, 0.13, 0), sidewalk_material, false)
         _add_box("Sidewalk_NS_B", Vector3(2.2, 0.24, span + road_width), Vector3(p + road_width * 0.5 + 1.1, 0.13, 0), sidewalk_material, false)
-        for j in range(city_blocks):
-            var lane := -half + (j + 0.5) * block_size
-            _add_box("CenterLine", Vector3(4.0, 0.025, 0.16), Vector3(lane, 0.105, p), _material(Color(0.92, 0.78, 0.42)), false)
-            _add_box("CenterLine", Vector3(0.16, 0.025, 4.0), Vector3(p, 0.11, lane), _material(Color(0.92, 0.78, 0.42)), false)
+
+        # Raised concrete kerbs visually separate the carriageway from pavements.
+        var curb_mat := _material(Color(0.72, 0.70, 0.64), 0.9)
+        for side in [-1.0, 1.0]:
+            _add_box("Kerb_EW", Vector3(span + road_width, 0.22, 0.28), Vector3(0, 0.20, p + side * (road_width * 0.5)), curb_mat, false)
+            _add_box("Kerb_NS", Vector3(0.28, 0.22, span + road_width), Vector3(p + side * (road_width * 0.5), 0.20, 0), curb_mat, false)
+
+        # White edge lines run along each carriageway.
+        var white_paint := _material(Color(0.91, 0.91, 0.86), 0.72)
+        var yellow_paint := _material(Color(0.98, 0.76, 0.16), 0.7)
+        for side in [-1.0, 1.0]:
+            _add_box("RoadEdgeLine_EW", Vector3(span + road_width, 0.025, 0.13), Vector3(0, 0.112, p + side * 5.25), white_paint, false)
+            _add_box("RoadEdgeLine_NS", Vector3(0.13, 0.025, span + road_width), Vector3(p + side * 5.25, 0.115, 0), white_paint, false)
+
+        # Broken double-yellow centre markings, with realistic gaps.
+        for j in range(city_blocks * 2):
+            var dash_x := -half + (float(j) + 0.5) * block_size * 0.5
+            var dash_z := dash_x
+            _add_box("DoubleYellow_EW_A", Vector3(5.2, 0.028, 0.09), Vector3(dash_x, 0.115, p - 0.12), yellow_paint, false)
+            _add_box("DoubleYellow_EW_B", Vector3(5.2, 0.028, 0.09), Vector3(dash_x, 0.115, p + 0.12), yellow_paint, false)
+            _add_box("DoubleYellow_NS_A", Vector3(0.09, 0.028, 5.2), Vector3(p - 0.12, 0.12, dash_z), yellow_paint, false)
+            _add_box("DoubleYellow_NS_B", Vector3(0.09, 0.028, 5.2), Vector3(p + 0.12, 0.12, dash_z), yellow_paint, false)
+
+        # Painted stop bars before junctions.
+        for side in [-1.0, 1.0]:
+            _add_box("StopBar_EW", Vector3(0.18, 0.03, 4.7), Vector3(p + side * 7.0, 0.12, p), white_paint, false)
+            _add_box("StopBar_NS", Vector3(4.7, 0.03, 0.18), Vector3(p, 0.12, p + side * 7.0), white_paint, false)
+
         _streetlight(Vector3(p + road_width * 0.5 + 2.1, 0, p + road_width * 0.5 + 2.1))
         if i % 2 == 0:
             _crosswalk(Vector3(p, 0.12, p))
@@ -208,11 +233,11 @@ func _city_park(center: Vector3) -> void:
     add_child(sign)
 
 func _crosswalk(center: Vector3) -> void:
-    var paint := _material(Color(0.86, 0.86, 0.80))
-    for i in range(6):
-        var offset := float(i) * 1.15 - 2.9
-        _add_box("ZebraCrossingEW", Vector3(0.72, 0.025, 3.8), center + Vector3(offset, 0, -7.2), paint, false)
-        _add_box("ZebraCrossingNS", Vector3(3.8, 0.025, 0.72), center + Vector3(-7.2, 0, offset), paint, false)
+    var paint := _material(Color(0.94, 0.94, 0.89), 0.72)
+    for i in range(8):
+        var offset := float(i) * 0.95 - 3.325
+        _add_box("ZebraCrossingEW", Vector3(0.58, 0.035, 4.0), center + Vector3(offset, 0.15, -7.25), paint, false)
+        _add_box("ZebraCrossingNS", Vector3(4.0, 0.035, 0.58), center + Vector3(-7.25, 0.15, offset), paint, false)
 
 func _landmark(center: Vector3, sign_text: String, accent: Color) -> void:
     var base := _material(Color(0.62, 0.57, 0.48))
