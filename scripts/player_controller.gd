@@ -2,13 +2,13 @@ extends CharacterBody3D
 
 @export var move_speed := 6.0
 @export var sprint_speed := 9.0
-@export var walk_stride_length := 1.15
-@export var sprint_gait_multiplier := 1.65
+@export var walk_stride_length := 1.55
+@export var sprint_gait_multiplier := 1.8
 @export var jump_velocity := 5.0
 @export var touch_look_sensitivity := 0.004
-@export var ground_acceleration := 22.0
-@export var ground_deceleration := 28.0
-@export var turn_rate := 12.0
+@export var ground_acceleration := 18.0
+@export var ground_deceleration := 22.0
+@export var turn_rate := 16.0
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.20
@@ -253,6 +253,12 @@ func _animate_character(_delta: float, horizontal_speed: float, sprinting: bool)
 
     var moving := horizontal_speed > 0.05
     var target_animation := walk_animation_name if moving else idle_animation_name
+    if target_animation == "" and not moving and walk_animation_name != "":
+        target_animation = walk_animation_name
+        if character_animation_player.current_animation != target_animation:
+            character_animation_player.play(target_animation, 0.12)
+        character_animation_player.speed_scale = 0.0
+        return
     if target_animation == "":
         return
 
