@@ -57,17 +57,24 @@ func _process(delta: float) -> void:
         else:
             var hit_cooldown := maxf(0.0, float(person.get_meta("car_hit_cooldown", 0.0)) - delta)
             person.set_meta("car_hit_cooldown", hit_cooldown)
-        var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
-        person.set_meta("walk_phase", phase)
-        var swing: float = sin(phase) * (0.62 if angry else 0.48)
-        var left_leg: Node3D = person.get_node("LeftLegPivot")
-        var right_leg: Node3D = person.get_node("RightLegPivot")
-        var left_arm: Node3D = person.get_node("LeftArmPivot")
-        var right_arm: Node3D = person.get_node("RightArmPivot")
-        left_leg.rotation.x = swing
-        right_leg.rotation.x = -swing
-        left_arm.rotation.x = -swing * 0.7
-        right_arm.rotation.x = swing * 0.7
+        var npc_anim := person.get_meta("walk_animation_player", null) as AnimationPlayer
+        if npc_anim != null:
+            var npc_walk_name := str(person.get_meta("walk_animation_name", ""))
+            if npc_walk_name != "" and npc_anim.current_animation != npc_walk_name:
+                npc_anim.play(npc_walk_name)
+            npc_anim.speed_scale = clampf(speed / 1.15, 0.5, 1.8)
+        else:
+            var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
+            person.set_meta("walk_phase", phase)
+            var swing: float = sin(phase) * (0.62 if angry else 0.48)
+            var left_leg: Node3D = person.get_node("LeftLegPivot")
+            var right_leg: Node3D = person.get_node("RightLegPivot")
+            var left_arm: Node3D = person.get_node("LeftArmPivot")
+            var right_arm: Node3D = person.get_node("RightArmPivot")
+            left_leg.rotation.x = swing
+            right_leg.rotation.x = -swing
+            left_arm.rotation.x = -swing * 0.7
+            right_arm.rotation.x = swing * 0.7
 
         # Arcade-style vehicle contact: a short knockback and health reduction, no graphic effects.
         if player != null:
@@ -485,59 +492,65 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     add_child(person)
     pedestrians.append(person)
 
-    var shirt_colors: Array[Color] = [Color(0.12, 0.32, 0.68), Color(0.65, 0.20, 0.15), Color(0.18, 0.48, 0.30), Color(0.68, 0.58, 0.32), Color(0.30, 0.22, 0.48), Color(0.72, 0.72, 0.68)]
-    var skin_colors: Array[Color] = [Color(0.48, 0.29, 0.20), Color(0.62, 0.40, 0.29), Color(0.72, 0.52, 0.39), Color(0.82, 0.62, 0.48)]
-    var shirt_color: Color = shirt_colors[rng.randi_range(0, shirt_colors.size() - 1)]
-    var skin_color: Color = skin_colors[rng.randi_range(0, skin_colors.size() - 1)]
-    var shirt: Material = _material(shirt_color)
-    var skin: Material = _material(skin_color)
-    var trousers: Material = _material(Color(0.10, 0.11, 0.15))
-    var hair: Material = _material(Color(0.035, 0.027, 0.022))
-    var shoe: Material = _material(Color(0.035, 0.04, 0.045))
+    # Use the same custom GLB as the player for every pedestrian.
+    var character_scene := load("res://assets/characters/71093_walk_test.glb") as PackedScene
+    if character_scene != null:
+        var character := character_scene.instantiate() as Node3D
+        if character != null:
+            character.name = "PedestrianCharacter"
+            character.scale = Vector3.ONE * 1.7
+            person.add_child(character)
+            var anim := _find_character_animation_player(character)
+            if anim != null:
+                var walk_name := ""
+                for animation_name in anim.get_animation_list():
+                    var clip := anim.get_animation(animation_name)
+                    if clip != null and animation_name.to_lower().contains("walk"):
+                        clip.loop_mode = Animation.LOOP_LINEAR
+                        walk_name = animation_name
+                        break
+                if walk_name != "":
+                    person.set_meta("walk_animation_player", anim)
+                    person.set_meta("walk_animation_name", walk_name)
+                    anim.play(walk_name)
+                    anim.speed_scale = float(person.get_meta("walk_speed")) / 1.15
+            return
+
+    # Fallback procedural pedestrian if the custom GLB cannot be loaded.
+    _build_fallback_pedestrian(person)
+
+
+func _find_character_animation_player(root: Node) -> AnimationPlayer:
+    if root is AnimationPlayer:
+        return root as AnimationPlayer
+    for child in root.get_children():
+        var found := _find_character_animation_player(child)
+        if found != null:
+            return found
+    return null
+
+
+func _build_fallback_pedestrian(person: Node3D) -> void:
+    var shirt := _material(Color(0.18, 0.36, 0.62))
+    var skin := _material(Color(0.62, 0.40, 0.29))
+    var trousers := _material(Color(0.10, 0.11, 0.15))
+    var hair := _material(Color(0.035, 0.027, 0.022))
+    var shoe := _material(Color(0.035, 0.04, 0.045))
     _child_sphere(person, Vector3(0, 1.15, 0), Vector3(0.245, 0.38, 0.155), shirt)
-    _child_box(person, Vector3(0.29, 0.12, 0.18), Vector3(0, 1.40, -0.015), shirt)
-    _child_sphere(person, Vector3(0, 1.55, 0), Vector3(0.105, 0.14, 0.105), skin)
     _child_sphere(person, Vector3(0, 1.78, 0), Vector3(0.235, 0.285, 0.22), skin)
     _child_sphere(person, Vector3(0, 1.91, 0.035), Vector3(0.24, 0.14, 0.225), hair)
-    _child_sphere(person, Vector3(-0.22, 1.77, 0), Vector3(0.055, 0.085, 0.065), skin)
-    _child_sphere(person, Vector3(0.22, 1.77, 0), Vector3(0.055, 0.085, 0.065), skin)
-    var eye_white: Material = _material(Color(0.94, 0.91, 0.83))
-    var eye_dark: Material = _material(Color(0.035, 0.025, 0.02))
     for side in [-1.0, 1.0]:
-        _child_sphere(person, Vector3(side * 0.082, 1.80, -0.202), Vector3(0.043, 0.034, 0.018), eye_white)
-        _child_sphere(person, Vector3(side * 0.082, 1.80, -0.221), Vector3(0.018, 0.025, 0.012), eye_dark)
-        _child_box(person, Vector3(0.075, 0.018, 0.022), Vector3(side * 0.082, 1.855, -0.205), hair)
-    _child_sphere(person, Vector3(0, 1.735, -0.222), Vector3(0.034, 0.045, 0.032), skin)
-    _child_box(person, Vector3(0.075, 0.014, 0.018), Vector3(0, 1.675, -0.214), _material(Color(0.25, 0.08, 0.075)))
-    var left_arm := Node3D.new()
-    left_arm.name = "LeftArmPivot"
-    left_arm.position = Vector3(-0.27, 1.39, 0)
-    person.add_child(left_arm)
-    _child_sphere(left_arm, Vector3(0, -0.22, 0), Vector3(0.105, 0.25, 0.105), shirt)
-    _child_sphere(left_arm, Vector3(0, -0.43, 0), Vector3(0.075, 0.19, 0.075), skin)
-    _child_sphere(left_arm, Vector3(0, -0.57, -0.005), Vector3(0.085, 0.10, 0.075), skin)
-    var right_arm := Node3D.new()
-    right_arm.name = "RightArmPivot"
-    right_arm.position = Vector3(0.27, 1.39, 0)
-    person.add_child(right_arm)
-    _child_sphere(right_arm, Vector3(0, -0.22, 0), Vector3(0.105, 0.25, 0.105), shirt)
-    _child_sphere(right_arm, Vector3(0, -0.43, 0), Vector3(0.075, 0.19, 0.075), skin)
-    _child_sphere(right_arm, Vector3(0, -0.57, -0.005), Vector3(0.085, 0.10, 0.075), skin)
-
-    var left_leg := Node3D.new()
-    left_leg.name = "LeftLegPivot"
-    left_leg.position = Vector3(-0.13, 0.82, 0)
-    person.add_child(left_leg)
-    _child_sphere(left_leg, Vector3(0, -0.28, 0), Vector3(0.105, 0.31, 0.115), trousers)
-    _child_sphere(left_leg, Vector3(0, -0.52, 0), Vector3(0.085, 0.23, 0.09), trousers)
-    _child_box(left_leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
-    var right_leg := Node3D.new()
-    right_leg.name = "RightLegPivot"
-    right_leg.position = Vector3(0.13, 0.82, 0)
-    person.add_child(right_leg)
-    _child_sphere(right_leg, Vector3(0, -0.28, 0), Vector3(0.105, 0.31, 0.115), trousers)
-    _child_sphere(right_leg, Vector3(0, -0.52, 0), Vector3(0.085, 0.23, 0.09), trousers)
-    _child_box(right_leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
+        var arm := Node3D.new()
+        arm.name = "LeftArmPivot" if side < 0.0 else "RightArmPivot"
+        arm.position = Vector3(side * 0.27, 1.39, 0)
+        person.add_child(arm)
+        _child_sphere(arm, Vector3(0, -0.32, 0), Vector3(0.105, 0.34, 0.105), shirt)
+        var leg := Node3D.new()
+        leg.name = "LeftLegPivot" if side < 0.0 else "RightLegPivot"
+        leg.position = Vector3(side * 0.13, 0.82, 0)
+        person.add_child(leg)
+        _child_sphere(leg, Vector3(0, -0.40, 0), Vector3(0.105, 0.43, 0.115), trousers)
+        _child_box(leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
 
 func _car(pos: Vector3, direction: Vector3, yaw: float) -> void:
     var car := Node3D.new()
