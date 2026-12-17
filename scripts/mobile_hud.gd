@@ -13,8 +13,8 @@ var move_origin := Vector2.ZERO
 var move_vector := Vector2.ZERO
 var jump_requested := false
 var sprint_pressed := false
-var joystick_base: ColorRect
-var joystick_knob: ColorRect
+var joystick_base: Panel
+var joystick_knob: Panel
 var diagnostic_label: Label
 var touch_status := "waiting for touch"
 var diagnostic_timer := 0.0
@@ -45,8 +45,13 @@ func _build_hud() -> void:
     diagnostic_label.visible = show_diagnostics
     add_child(diagnostic_label)
 
-    joystick_base = ColorRect.new()
-    joystick_base.color = Color(0.03, 0.05, 0.08, 0.48)
+    joystick_base = Panel.new()
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.03, 0.05, 0.08, 0.34)
+    base_style.set_corner_radius_all(77)
+    base_style.set_border_width_all(2)
+    base_style.border_color = Color(0.78, 0.84, 0.92, 0.24)
+    joystick_base.add_theme_stylebox_override("panel", base_style)
     joystick_base.size = Vector2(154, 154)
     joystick_base.position = Vector2(28, -182)
     joystick_base.anchor_top = 1.0
@@ -54,8 +59,13 @@ func _build_hud() -> void:
     joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(joystick_base)
 
-    joystick_knob = ColorRect.new()
-    joystick_knob.color = Color(0.88, 0.92, 1.0, 0.9)
+    joystick_knob = Panel.new()
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.88, 0.92, 1.0, 0.82)
+    knob_style.set_corner_radius_all(31)
+    knob_style.set_border_width_all(2)
+    knob_style.border_color = Color(1.0, 1.0, 1.0, 0.58)
+    joystick_knob.add_theme_stylebox_override("panel", knob_style)
     joystick_knob.size = Vector2(62, 62)
     joystick_knob.anchor_top = 1.0
     joystick_knob.anchor_bottom = 1.0
@@ -70,13 +80,6 @@ func _build_hud() -> void:
     _add_visual_button("POWER", Vector2(-122, -238), Vector2(-20, -148), Color(0.45, 0.20, 0.62, 0.95))
     _build_status_bars()
 
-    var hint := Label.new()
-    hint.text = "MOVE: LEFT SIDE     LOOK: DRAG WITH SECOND FINGER"
-    hint.position = Vector2(16, 14)
-    hint.add_theme_font_size_override("font_size", 15)
-    hint.add_theme_color_override("font_color", Color.WHITE)
-    hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(hint)
 
 func _build_status_bars() -> void:
     var health_back := ColorRect.new()
@@ -122,8 +125,13 @@ func _build_status_bars() -> void:
     power_back.add_child(power_value_label)
 
 func _add_visual_button(text_value: String, top_left: Vector2, bottom_right: Vector2, tint: Color) -> void:
-    var panel := ColorRect.new()
-    panel.color = tint
+    var panel := Panel.new()
+    var button_style := StyleBoxFlat.new()
+    button_style.bg_color = tint
+    button_style.set_corner_radius_all(16)
+    button_style.set_border_width_all(1)
+    button_style.border_color = Color(1.0, 1.0, 1.0, 0.22)
+    panel.add_theme_stylebox_override("panel", button_style)
     panel.anchor_left = 1.0
     panel.anchor_right = 1.0
     panel.anchor_top = 1.0
