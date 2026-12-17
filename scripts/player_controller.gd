@@ -2,6 +2,8 @@ extends CharacterBody3D
 
 @export var move_speed := 6.0
 @export var sprint_speed := 9.0
+@export var walk_stride_length := 1.15
+@export var sprint_gait_multiplier := 1.65
 @export var jump_velocity := 5.0
 @export var touch_look_sensitivity := 0.003
 
@@ -74,7 +76,7 @@ func _physics_process(delta: float) -> void:
     var sprinting := Input.is_key_pressed(KEY_SHIFT)
     if hud != null:
         sprinting = sprinting or hud.get_sprint_pressed()
-    var speed := sprint_speed if sprinting else move_speed
+    var input_strength := input_vector.length()
 
     if current_vehicle != null:
         if direction.length_squared() > 0.001:
@@ -85,14 +87,17 @@ func _physics_process(delta: float) -> void:
         current_vehicle.rotation.y = rotation.y
         velocity = Vector3.ZERO
     else:
-        if direction.length_squared() > 0.001:
-            velocity.x = direction.x * speed
-            velocity.z = direction.z * speed
+        if input_strength > 0.05 and direction.length_squared() > 0.001:
+            var gait_multiplier := sprint_gait_multiplier if sprinting else 1.0
+            var stride_speed := _get_walk_cycle_speed() * gait_multiplier * input_strength
+            velocity.x = direction.x * stride_speed
+            velocity.z = direction.z * stride_speed
             var target_yaw := atan2(-direction.x, -direction.z)
             rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 9.0 * delta))
         else:
-            velocity.x = move_toward(velocity.x, 0.0, move_speed * 10.0 * delta)
-            velocity.z = move_toward(velocity.z, 0.0, move_speed * 10.0 * delta)
+            # No residual horizontal drift: when the feet stop, the player stops.
+            velocity.x = 0.0
+            velocity.z = 0.0
         move_and_slide()
     _animate_character(delta, Vector2(velocity.x, velocity.z).length(), sprinting)
 
@@ -184,22 +189,28 @@ func _find_animation_player(root: Node) -> AnimationPlayer:
             return found
     return null
 
+func _get_walk_cycle_speed() -> float:
+    if character_animation_player != null and walk_animation_name != "":
+        var clip := character_animation_player.get_animation(walk_animation_name)
+        if clip != null and clip.length > 0.01:
+            return walk_stride_length / clip.length
+    # Safe fallback if the animated model cannot be loaded.
+    return move_speed
+
 func _animate_character(_delta: float, horizontal_speed: float, sprinting: bool) -> void:
     if character_animation_player == null:
         return
 
-    var moving := horizontal_speed > 0.35
+    var moving := horizontal_speed > 0.05
     var target_animation := walk_animation_name if moving else idle_animation_name
     if target_animation == "":
         return
 
     if character_animation_player.current_animation != target_animation:
-        character_animation_player.play(target_animation, 0.18)
+        character_animation_player.play(target_animation, 0.12)
 
     if moving:
-        var base_speed := maxf(move_speed, 0.1)
-        character_animation_player.speed_scale = clampf(horizontal_speed / base_speed, 0.85, 1.65)
-        if sprinting:
-            character_animation_player.speed_scale = maxf(character_animation_player.speed_scale, 1.35)
+        var base_speed := maxf(_get_walk_cycle_speed(), 0.05)
+        character_animation_player.speed_scale = clampf(horizontal_speed / base_speed, 0.05, 2.0)
     else:
         character_animation_player.speed_scale = 1.0
