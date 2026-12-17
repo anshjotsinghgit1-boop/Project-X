@@ -4,6 +4,8 @@ var move_touch_id := -1
 var look_touch_id := -1
 var jump_touch_id := -1
 var sprint_touch_id := -1
+var punch_touch_id := -1
+var drive_touch_id := -1
 var move_origin := Vector2.ZERO
 var move_vector := Vector2.ZERO
 var jump_requested := false
@@ -53,6 +55,8 @@ func _build_hud() -> void:
     add_child(joystick_knob)
     _center_knob()
 
+    _add_visual_button("DRIVE / EXIT", Vector2(-490, -128), Vector2(-370, -34), Color(0.42, 0.22, 0.08, 0.94))
+    _add_visual_button("PUNCH", Vector2(-362, -128), Vector2(-250, -34), Color(0.58, 0.12, 0.12, 0.94))
     _add_visual_button("SPRINT", Vector2(-242, -118), Vector2(-132, -42), Color(0.10, 0.30, 0.58, 0.92))
     _add_visual_button("JUMP", Vector2(-122, -126), Vector2(-20, -30), Color(0.10, 0.48, 0.27, 0.94))
 
@@ -132,6 +136,18 @@ func _input(event: InputEvent) -> void:
                 sprint_touch_id = event.index
                 sprint_pressed = true
                 touch_status = "SPRINT touch detected"
+            elif _is_punch_zone(event.position, screen) and punch_touch_id == -1:
+                punch_touch_id = event.index
+                var player_punch := get_parent().get_node_or_null("Player")
+                if player_punch != null:
+                    player_punch.request_punch()
+                touch_status = "PUNCH touch detected"
+            elif _is_drive_zone(event.position, screen) and drive_touch_id == -1:
+                drive_touch_id = event.index
+                var player_drive := get_parent().get_node_or_null("Player")
+                if player_drive != null:
+                    player_drive.request_enter_exit_vehicle()
+                touch_status = "DRIVE touch detected"
             elif move_touch_id == -1 and event.position.x < screen.x * 0.62 and event.position.y > screen.y * 0.30:
                 move_touch_id = event.index
                 move_origin = event.position
@@ -159,6 +175,12 @@ func _is_jump_zone(point: Vector2, screen: Vector2) -> bool:
 func _is_sprint_zone(point: Vector2, screen: Vector2) -> bool:
     return point.x > screen.x - 270.0 and point.x <= screen.x - 145.0 and point.y > screen.y - 145.0
 
+func _is_punch_zone(point: Vector2, screen: Vector2) -> bool:
+    return point.x > screen.x - 365.0 and point.x <= screen.x - 250.0 and point.y > screen.y - 155.0
+
+func _is_drive_zone(point: Vector2, screen: Vector2) -> bool:
+    return point.x > screen.x - 490.0 and point.x <= screen.x - 370.0 and point.y > screen.y - 155.0
+
 func _release_touch(index: int) -> void:
     touch_status = "touch released"
     if index == move_touch_id:
@@ -172,6 +194,10 @@ func _release_touch(index: int) -> void:
     if index == sprint_touch_id:
         sprint_touch_id = -1
         sprint_pressed = false
+    if index == punch_touch_id:
+        punch_touch_id = -1
+    if index == drive_touch_id:
+        drive_touch_id = -1
 
 func _place_joystick(center: Vector2) -> void:
     joystick_base.position = center - joystick_base.size * 0.5
@@ -209,6 +235,8 @@ func _notification(what: int) -> void:
         look_touch_id = -1
         jump_touch_id = -1
         sprint_touch_id = -1
+        punch_touch_id = -1
+        drive_touch_id = -1
         move_vector = Vector2.ZERO
         jump_requested = false
         sprint_pressed = false
