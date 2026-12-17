@@ -96,6 +96,7 @@ func _physics_process(delta: float) -> void:
 func request_enter_exit_vehicle() -> void:
     if current_vehicle != null:
         var old_vehicle := current_vehicle
+        old_vehicle.set_meta("player_controlled", false)
         current_vehicle = null
         global_position = old_vehicle.global_position + Vector3(cos(rotation.y) * 2.2, 0.0, sin(rotation.y) * 2.2)
         character_root.visible = true
@@ -107,6 +108,7 @@ func request_enter_exit_vehicle() -> void:
         var found: Node3D = city_world.find_nearest_car(global_position, 5.5)
         if found != null:
             current_vehicle = found
+            found.set_meta("player_controlled", true)
             global_position = found.global_position
             rotation.y = found.rotation.y
             character_root.visible = false
