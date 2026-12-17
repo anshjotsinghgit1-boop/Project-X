@@ -5,10 +5,14 @@ extends CharacterBody3D
 @export var walk_stride_length := 1.15
 @export var sprint_gait_multiplier := 1.65
 @export var jump_velocity := 5.0
-@export var touch_look_sensitivity := 0.003
+@export var touch_look_sensitivity := 0.004
+@export var ground_acceleration := 22.0
+@export var ground_deceleration := 28.0
+@export var turn_rate := 12.0
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.20
+var camera_yaw := 0.0
 var hud: Node
 var character_root: Node3D
 var character_animation_player: AnimationPlayer
@@ -36,7 +40,8 @@ var is_in_vehicle := false
 func _ready() -> void:
     hud = get_node_or_null("../HUD")
     city_world = get_node_or_null("../World")
-    pivot.rotation.x = camera_pitch
+    camera_yaw = global_rotation.y
+    pivot.rotation = Vector3(camera_pitch, camera_yaw - global_rotation.y, 0.0)
     _build_character()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -44,9 +49,11 @@ func _unhandled_input(event: InputEvent) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func add_touch_look(delta: Vector2) -> void:
-    rotate_y(-delta.x * touch_look_sensitivity)
-    camera_pitch = clamp(camera_pitch - delta.y * touch_look_sensitivity, -0.72, 0.18)
-    pivot.rotation.x = camera_pitch
+    # Independent camera orbit: the right thumb looks around without twisting
+    # the character. Movement is calculated relative to this camera heading.
+    camera_yaw = wrapf(camera_yaw - delta.x * touch_look_sensitivity, -PI, PI)
+    camera_pitch = clampf(camera_pitch - delta.y * touch_look_sensitivity, -0.72, 0.18)
+    pivot.rotation = Vector3(camera_pitch, camera_yaw - global_rotation.y, 0.0)
 
 func _physics_process(delta: float) -> void:
     if current_vehicle == null:
@@ -60,6 +67,7 @@ func _physics_process(delta: float) -> void:
                 velocity.y = jump_velocity
     else:
         velocity.y = 0.0
+
     punch_timer = maxf(0.0, punch_timer - delta)
     punch_cooldown = maxf(0.0, punch_cooldown - delta)
     power_active_timer = maxf(0.0, power_active_timer - delta)
@@ -73,43 +81,52 @@ func _physics_process(delta: float) -> void:
     input_vector = input_vector.limit_length(1.0)
     debug_input_vector = input_vector
 
-    var yaw := global_rotation.y
-    var forward := Vector3(sin(yaw), 0.0, -cos(yaw))
-    var right := Vector3(cos(yaw), 0.0, sin(yaw))
-    var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
+    # Camera-relative controls, matching the familiar mobile third-person layout.
+    var cam_forward := Vector3(sin(camera_yaw), 0.0, -cos(camera_yaw))
+    var cam_right := Vector3(cos(camera_yaw), 0.0, sin(camera_yaw))
+    var move_direction := (cam_right * input_vector.x - cam_forward * input_vector.y)
+    var input_strength := clampf(input_vector.length(), 0.0, 1.0)
+    if move_direction.length_squared() > 0.0001:
+        move_direction = move_direction.normalized()
+    else:
+        move_direction = Vector3.ZERO
 
     var sprinting := Input.is_key_pressed(KEY_SHIFT)
     if hud != null:
         sprinting = sprinting or hud.get_sprint_pressed()
     if power_active_timer > 0.0:
         sprinting = true
-    var input_strength := input_vector.length()
 
     if current_vehicle != null:
-        if direction.length_squared() > 0.001:
+        if input_strength > 0.05 and move_direction.length_squared() > 0.001:
             current_vehicle.set_meta("drive_speed", vehicle_speed)
-            var vehicle_yaw := atan2(-direction.x, -direction.z)
-            rotation.y = lerp_angle(rotation.y, vehicle_yaw, min(1.0, 5.0 * delta))
-            global_position += direction * vehicle_speed * delta
+            var vehicle_yaw := atan2(-move_direction.x, -move_direction.z)
+            rotation.y = lerp_angle(rotation.y, vehicle_yaw, minf(1.0, turn_rate * delta))
+            global_position += move_direction * vehicle_speed * delta
         else:
             current_vehicle.set_meta("drive_speed", 0.0)
         current_vehicle.global_position = global_position
         current_vehicle.rotation.y = rotation.y
         velocity = Vector3.ZERO
     else:
-        if input_strength > 0.05 and direction.length_squared() > 0.001:
+        var desired_speed := 0.0
+        if input_strength > 0.05 and move_direction.length_squared() > 0.001:
             var gait_multiplier := sprint_gait_multiplier if sprinting else 1.0
             var power_multiplier := 1.65 if power_active_timer > 0.0 else 1.0
-            var stride_speed := _get_walk_cycle_speed() * gait_multiplier * power_multiplier * input_strength
-            velocity.x = direction.x * stride_speed
-            velocity.z = direction.z * stride_speed
-            var target_yaw := atan2(-direction.x, -direction.z)
-            rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 9.0 * delta))
-        else:
-            # No residual horizontal drift: when the feet stop, the player stops.
-            velocity.x = 0.0
-            velocity.z = 0.0
+            desired_speed = _get_walk_cycle_speed() * gait_multiplier * power_multiplier * input_strength
+            var target_yaw := atan2(-move_direction.x, -move_direction.z)
+            rotation.y = lerp_angle(rotation.y, target_yaw, minf(1.0, turn_rate * delta))
+
+        # Smooth acceleration and braking prevent abrupt starts and movement jitter.
+        var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+        var target_velocity := move_direction * desired_speed
+        var rate := ground_acceleration if desired_speed > horizontal.length() else ground_deceleration
+        horizontal = horizontal.move_toward(target_velocity, rate * delta)
+        velocity.x = horizontal.x
+        velocity.z = horizontal.z
         move_and_slide()
+
+    pivot.rotation = Vector3(camera_pitch, camera_yaw - global_rotation.y, 0.0)
     _animate_character(delta, Vector2(velocity.x, velocity.z).length(), sprinting)
 
 func request_enter_exit_vehicle() -> void:
