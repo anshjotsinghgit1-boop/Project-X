@@ -127,9 +127,18 @@ for name, parent, pos in specs:
     closest = p0 + t[:, None] * direction
     d = np.linalg.norm(xyz - closest, axis=1)
 
-    influence = joint_index[parent]
-    distances[:, influence] = np.minimum(
-        distances[:, influence], d
+    # Blend influence between both ends of the bone segment.
+    # The previous version assigned every segment only to its parent,
+    # which prevented the generated knees, elbows and feet from deforming correctly.
+    parent_influence = joint_index[parent]
+    child_influence = joint_index[name]
+    parent_distance = d + t * np.sqrt(length_sq) * 0.55
+    child_distance = d + (1.0 - t) * np.sqrt(length_sq) * 0.55
+    distances[:, parent_influence] = np.minimum(
+        distances[:, parent_influence], parent_distance
+    )
+    distances[:, child_influence] = np.minimum(
+        distances[:, child_influence], child_distance
     )
 
 # Four strongest joint influences per vertex
