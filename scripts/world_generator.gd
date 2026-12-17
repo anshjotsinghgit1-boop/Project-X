@@ -24,21 +24,42 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     var limit: float = city_half_extent + road_width + 7.0
+    var player := get_node_or_null("../Player") as CharacterBody3D
     for person: Node3D in pedestrians:
+        if not is_instance_valid(person):
+            continue
         var direction: Vector3 = person.get_meta("walk_direction", Vector3.FORWARD)
         var speed: float = float(person.get_meta("walk_speed", 1.0))
+        var angry := bool(person.get_meta("angry", false))
+        if angry and player != null and not bool(player.get("is_in_vehicle")):
+            var toward_player := player.global_position - person.global_position
+            toward_player.y = 0.0
+            if toward_player.length() > 0.1:
+                direction = toward_player.normalized()
+                speed = 2.35
+                person.rotation.y = atan2(-direction.x, -direction.z)
+                person.set_meta("walk_direction", direction)
+            var attack_cooldown := maxf(0.0, float(person.get_meta("attack_cooldown", 0.0)) - delta)
+            if toward_player.length() < 1.75 and attack_cooldown <= 0.0:
+                if player.has_method("take_damage"):
+                    player.take_damage(6.0)
+                person.set_meta("attack_cooldown", 1.15)
         person.position += direction * speed * delta
-        if direction.x > 0.5 and person.position.x > limit:
-            person.position.x = -limit
-        elif direction.x < -0.5 and person.position.x < -limit:
-            person.position.x = limit
-        elif direction.z > 0.5 and person.position.z > limit:
-            person.position.z = -limit
-        elif direction.z < -0.5 and person.position.z < -limit:
-            person.position.z = limit
+        if not angry:
+            if direction.x > 0.5 and person.position.x > limit:
+                person.position.x = -limit
+            elif direction.x < -0.5 and person.position.x < -limit:
+                person.position.x = limit
+            elif direction.z > 0.5 and person.position.z > limit:
+                person.position.z = -limit
+            elif direction.z < -0.5 and person.position.z < -limit:
+                person.position.z = limit
+        else:
+            var hit_cooldown := maxf(0.0, float(person.get_meta("car_hit_cooldown", 0.0)) - delta)
+            person.set_meta("car_hit_cooldown", hit_cooldown)
         var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
         person.set_meta("walk_phase", phase)
-        var swing: float = sin(phase) * 0.48
+        var swing: float = sin(phase) * (0.62 if angry else 0.48)
         var left_leg: Node3D = person.get_node("LeftLegPivot")
         var right_leg: Node3D = person.get_node("RightLegPivot")
         var left_arm: Node3D = person.get_node("LeftArmPivot")
@@ -47,6 +68,27 @@ func _process(delta: float) -> void:
         right_leg.rotation.x = -swing
         left_arm.rotation.x = -swing * 0.7
         right_arm.rotation.x = swing * 0.7
+
+        # Arcade-style vehicle contact: a short knockback and health reduction, no graphic effects.
+        if player != null:
+            for car: Node3D in traffic_cars:
+                if not is_instance_valid(car):
+                    continue
+                var car_speed := float(car.get_meta("drive_speed", 0.0))
+                if bool(car.get_meta("player_controlled", false)):
+                    car_speed = float(player.get("vehicle_speed"))
+                if car_speed < 3.0 or float(person.get_meta("car_hit_cooldown", 0.0)) > 0.0:
+                    continue
+                if person.global_position.distance_to(car.global_position) < 2.0:
+                    _damage_person(person, 40.0)
+                    person.set_meta("car_hit_cooldown", 1.25)
+                    var push_dir: Vector3 = car.get_meta("drive_direction", Vector3.FORWARD)
+                    if bool(car.get_meta("player_controlled", false)):
+                        push_dir = Vector3(sin(player.rotation.y), 0.0, -cos(player.rotation.y))
+                    person.position += push_dir.normalized() * 2.2
+                    if player.has_method("add_power"):
+                        player.add_power(12.0)
+                    break
 
     for car: Node3D in traffic_cars:
         if bool(car.get_meta("player_controlled", false)):
@@ -305,7 +347,7 @@ func find_nearest_car(from_position: Vector3, max_distance: float) -> Node3D:
             nearest = car
     return nearest
 
-func react_to_punch(from_position: Vector3, forward: Vector3) -> void:
+func react_to_punch(from_position: Vector3, forward: Vector3) -> bool:
     var nearest: Node3D = null
     var best_distance := 2.8
     for person: Node3D in pedestrians:
@@ -316,8 +358,24 @@ func react_to_punch(from_position: Vector3, forward: Vector3) -> void:
             best_distance = distance
             nearest = person
     if nearest != null:
-        nearest.position += forward * 1.15
+        _damage_person(nearest, 25.0)
+        nearest.set_meta("angry", true)
+        nearest.set_meta("attack_cooldown", 0.5)
+        nearest.set_meta("walk_direction", (from_position - nearest.global_position).normalized())
+        nearest.position += forward * 0.8
         nearest.rotation.y = atan2(-forward.x, -forward.z)
+        return true
+    return false
+
+func _damage_person(person: Node3D, amount: float) -> void:
+    if not is_instance_valid(person):
+        return
+    var health := maxf(0.0, float(person.get_meta("health", 100.0)) - amount)
+    person.set_meta("health", health)
+    person.set_meta("angry", true)
+    if health <= 0.0:
+        pedestrians.erase(person)
+        person.queue_free()
 
 func _populate_streets(half: float) -> void:
     # Pedestrians use the sidewalk strips beside the roads, not random building plots.
@@ -357,6 +415,10 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     person.set_meta("walk_direction", direction)
     person.set_meta("walk_speed", rng.randf_range(0.8, 1.55))
     person.set_meta("walk_phase", rng.randf_range(0.0, TAU))
+    person.set_meta("health", 100.0)
+    person.set_meta("angry", false)
+    person.set_meta("attack_cooldown", 0.0)
+    person.set_meta("car_hit_cooldown", 0.0)
     add_child(person)
     pedestrians.append(person)
 
