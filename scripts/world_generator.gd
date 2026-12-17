@@ -155,7 +155,7 @@ func _populate_streets(half: float) -> void:
         var x_pos: float = rng.randf_range(-half, half)
         _car(Vector3(x_pos, 0.0, lane - road_width * 0.25), Vector3.RIGHT, -PI * 0.5)
         var z_pos: float = rng.randf_range(-half, half)
-        _car(Vector3(lane + road_width * 0.25, 0.0, z_pos), Vector3.BACK, 0.0)
+        _car(Vector3(lane + road_width * 0.25, 0.0, z_pos), Vector3.FORWARD, 0.0)
 
 func _person(pos: Vector3, direction: Vector3) -> void:
     var person := Node3D.new()
