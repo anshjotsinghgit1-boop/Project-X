@@ -391,8 +391,8 @@ func _sports_ground(center: Vector3) -> void:
 func _add_street_props(half: float) -> void:
     var tree_mat := _material(Color(0.12, 0.34, 0.17))
     var trunk_mat := _material(Color(0.28, 0.18, 0.10))
-    for i in range(20):
-        var x := -half + 12.0 + float(i) * (city_blocks * block_size - 24.0) / 19.0
+    for i in range(36):
+        var x := -half + 12.0 + float(i) * (city_blocks * block_size - 24.0) / 35.0
         var z := -half + road_width * 0.5 + 4.2
         _add_box("StreetTreeTrunk", Vector3(0.42, 2.4, 0.42), Vector3(x, 1.2, z), trunk_mat, false)
         var crown := MeshInstance3D.new()
@@ -406,6 +406,9 @@ func _add_street_props(half: float) -> void:
         if i % 2 == 0:
             _add_box("RoadsideVendorStall", Vector3(2.8, 1.6, 1.8), Vector3(x + 4.0, 0.9, z + 1.8), _material(Color(0.62, 0.25, 0.10)), false)
             _add_box("VendorCanopy", Vector3(3.1, 0.16, 2.1), Vector3(x + 4.0, 1.85, z + 1.8), _material(Color(0.83, 0.67, 0.32)), false)
+            if i % 4 == 0:
+                _add_box("StreetBinBody", Vector3(0.62, 0.82, 0.58), Vector3(x - 2.1, 0.41, z + 1.6), _material(Color(0.20, 0.28, 0.25)), false)
+                _add_box("StreetBinLid", Vector3(0.68, 0.10, 0.64), Vector3(x - 2.1, 0.87, z + 1.6), _material(Color(0.12, 0.17, 0.16)), false)
 
 func find_nearest_car(from_position: Vector3, max_distance: float) -> Node3D:
     var nearest: Node3D = null
