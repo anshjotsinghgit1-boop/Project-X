@@ -1,7 +1,7 @@
 extends Node3D
 ## Lightweight procedural city with streets, sidewalks, detailed facades, people and parked cars.
 
-@export var city_blocks: int = 7
+@export var city_blocks: int = 9
 @export var block_size: float = 42.0
 @export var road_width: float = 12.0
 @export var seed_value: int = 2026
@@ -98,6 +98,8 @@ func _build_city() -> void:
             _add_box("CenterLine", Vector3(4.0, 0.025, 0.16), Vector3(lane, 0.105, p), _material(Color(0.92, 0.78, 0.42)), false)
             _add_box("CenterLine", Vector3(0.16, 0.025, 4.0), Vector3(p, 0.11, lane), _material(Color(0.92, 0.78, 0.42)), false)
         _streetlight(Vector3(p + road_width * 0.5 + 2.1, 0, p + road_width * 0.5 + 2.1))
+        if i % 2 == 0:
+            _crosswalk(Vector3(p, 0.12, p))
 
     for x in range(city_blocks):
         for z in range(city_blocks):
@@ -120,6 +122,12 @@ func _make_block(center: Vector3) -> void:
         return
     if center.distance_to(Vector3(84, 0, 84)) < 1.0:
         _sports_ground(center)
+        return
+    if center.distance_to(Vector3(126, 0, -126)) < 1.0:
+        _city_park(center)
+        return
+    if rng.randf() < 0.30:
+        _house_block(center)
         return
     var count := rng.randi_range(1, 2)
     for n in range(count):
@@ -152,6 +160,57 @@ func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
             if floor_i % 2 == 0:
                 _add_box("BalconySlab", Vector3(1.55, 0.12, 0.72), pos + Vector3(x, y - 0.92, -depth * 0.54), trim_material, false)
                 _add_box("BalconyRail", Vector3(1.55, 0.48, 0.08), pos + Vector3(x, y - 0.68, -depth * 0.79), _material(Color(0.18, 0.20, 0.21)), false)
+
+func _house_block(center: Vector3) -> void:
+    var wall_colors: Array[Color] = [Color(0.78, 0.68, 0.52), Color(0.70, 0.73, 0.68), Color(0.75, 0.55, 0.39), Color(0.62, 0.66, 0.70)]
+    for i in range(3):
+        var width := rng.randf_range(7.0, 9.5)
+        var depth := rng.randf_range(8.0, 10.0)
+        var height := rng.randf_range(5.0, 7.0)
+        var offset := Vector3(-10.0 + float(i) * 10.0, height * 0.5, rng.randf_range(-3.0, 3.0))
+        var pos := center + offset
+        var wall := _material(wall_colors[rng.randi_range(0, wall_colors.size() - 1)])
+        _add_box("MumbaiHouse", Vector3(width, height, depth), pos, wall, true)
+        _add_box("HouseRoof", Vector3(width + 0.35, 0.28, depth + 0.35), pos + Vector3(0, height * 0.5, 0), trim_material, false)
+        _add_box("HouseDoor", Vector3(1.15, 2.25, 0.10), pos + Vector3(0, -height * 0.5 + 1.15, -depth * 0.505), _material(Color(0.25, 0.12, 0.07)), false)
+        for side in [-1.0, 1.0]:
+            _add_box("HouseWindow", Vector3(1.25, 1.0, 0.08), pos + Vector3(side * width * 0.28, 0.25, -depth * 0.51), window_material, false)
+        _add_box("HousePorch", Vector3(width + 0.6, 0.16, 1.2), pos + Vector3(0, 2.0, -depth * 0.58), trim_material, false)
+    _add_box("HouseCompoundWall", Vector3(31.0, 0.85, 0.25), center + Vector3(0, 0.42, -13.0), trim_material, false)
+    _add_box("HouseGate", Vector3(3.2, 1.6, 0.18), center + Vector3(0, 0.8, -13.1), _material(Color(0.18, 0.20, 0.22)), false)
+
+func _city_park(center: Vector3) -> void:
+    var grass := _material(Color(0.12, 0.34, 0.17))
+    var path := _material(Color(0.65, 0.62, 0.53))
+    _add_box("CityParkGrass", Vector3(26.0, 0.18, 24.0), center + Vector3(0, 0.04, 0), grass, false)
+    _add_box("ParkPath", Vector3(3.0, 0.08, 24.0), center + Vector3(0, 0.16, 0), path, false)
+    for x in [-9.0, 9.0]:
+        for z in [-8.0, 8.0]:
+            _add_box("ParkTreeTrunk", Vector3(0.42, 2.4, 0.42), center + Vector3(x, 1.2, z), _material(Color(0.28, 0.17, 0.09)), false)
+            var crown := MeshInstance3D.new()
+            var sphere := SphereMesh.new()
+            sphere.radius = 1.7
+            sphere.height = 3.4
+            crown.mesh = sphere
+            crown.position = center + Vector3(x, 3.1, z)
+            crown.material_override = grass
+            add_child(crown)
+    _add_box("ParkBenchSeat", Vector3(2.2, 0.16, 0.55), center + Vector3(5.0, 0.65, 0), _material(Color(0.30, 0.18, 0.09)), false)
+    _add_box("ParkBenchBack", Vector3(2.2, 0.75, 0.12), center + Vector3(5.0, 1.0, 0.2), _material(Color(0.30, 0.18, 0.09)), false)
+    var sign := Label3D.new()
+    sign.text = "MUMBAI CITY PARK"
+    sign.font_size = 48
+    sign.pixel_size = 0.012
+    sign.position = center + Vector3(0, 2.8, -12.0)
+    sign.modulate = Color.WHITE
+    add_child(sign)
+
+func _crosswalk(center: Vector3) -> void:
+    var paint := _material(Color(0.86, 0.86, 0.80))
+    for i in range(6):
+        var offset := float(i) * 1.15 - 2.9
+        _add_box("ZebraCrossingEW", Vector3(0.72, 0.025, 3.8), center + Vector3(offset, 0, -7.2), paint, false)
+        _add_box("ZebraCrossingNS", Vector3(3.8, 0.025, 0.72), center + Vector3(-7.2, 0, offset), paint, false)
 
 func _landmark(center: Vector3, sign_text: String, accent: Color) -> void:
     var base := _material(Color(0.62, 0.57, 0.48))
@@ -235,7 +294,7 @@ func react_to_punch(from_position: Vector3, forward: Vector3) -> void:
 
 func _populate_streets(half: float) -> void:
     # Pedestrians use the sidewalk strips beside the roads, not random building plots.
-    for i in range(18):
+    for i in range(32):
         var lane_index: int = rng.randi_range(0, city_blocks)
         var lane: float = -half + lane_index * block_size
         var along: float = rng.randf_range(-half, half)
@@ -264,42 +323,64 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     person.position = pos
     person.rotation.y = atan2(-direction.x, -direction.z)
     person.set_meta("walk_direction", direction)
-    person.set_meta("walk_speed", rng.randf_range(0.8, 1.45))
+    person.set_meta("walk_speed", rng.randf_range(0.8, 1.55))
     person.set_meta("walk_phase", rng.randf_range(0.0, TAU))
     add_child(person)
     pedestrians.append(person)
 
-    var shirt_colors: Array[Color] = [Color(0.12, 0.32, 0.68), Color(0.65, 0.20, 0.15), Color(0.18, 0.48, 0.30), Color(0.68, 0.58, 0.32), Color(0.30, 0.22, 0.48)]
-    var shirt: Material = _material(shirt_colors[rng.randi_range(0, shirt_colors.size() - 1)])
-    var skin: Material = _material(Color(0.68, 0.49, 0.36))
-    var trousers: Material = _material(Color(0.12, 0.13, 0.16))
-    _child_box(person, Vector3(0.48, 0.72, 0.28), Vector3(0, 1.12, 0), shirt)
-    _child_sphere(person, Vector3(0, 1.72, 0), Vector3(0.25, 0.29, 0.24), skin)
-    _child_sphere(person, Vector3(0, 1.88, 0.015), Vector3(0.255, 0.12, 0.245), _material(Color(0.06, 0.045, 0.035)))
-
+    var shirt_colors: Array[Color] = [Color(0.12, 0.32, 0.68), Color(0.65, 0.20, 0.15), Color(0.18, 0.48, 0.30), Color(0.68, 0.58, 0.32), Color(0.30, 0.22, 0.48), Color(0.72, 0.72, 0.68)]
+    var skin_colors: Array[Color] = [Color(0.48, 0.29, 0.20), Color(0.62, 0.40, 0.29), Color(0.72, 0.52, 0.39), Color(0.82, 0.62, 0.48)]
+    var shirt_color: Color = shirt_colors[rng.randi_range(0, shirt_colors.size() - 1)]
+    var skin_color: Color = skin_colors[rng.randi_range(0, skin_colors.size() - 1)]
+    var shirt: Material = _material(shirt_color)
+    var skin: Material = _material(skin_color)
+    var trousers: Material = _material(Color(0.10, 0.11, 0.15))
+    var hair: Material = _material(Color(0.035, 0.027, 0.022))
+    var shoe: Material = _material(Color(0.035, 0.04, 0.045))
+    _child_sphere(person, Vector3(0, 1.15, 0), Vector3(0.245, 0.38, 0.155), shirt)
+    _child_box(person, Vector3(0.29, 0.12, 0.18), Vector3(0, 1.40, -0.015), shirt)
+    _child_sphere(person, Vector3(0, 1.55, 0), Vector3(0.105, 0.14, 0.105), skin)
+    _child_sphere(person, Vector3(0, 1.78, 0), Vector3(0.235, 0.285, 0.22), skin)
+    _child_sphere(person, Vector3(0, 1.91, 0.035), Vector3(0.24, 0.14, 0.225), hair)
+    _child_sphere(person, Vector3(-0.22, 1.77, 0), Vector3(0.055, 0.085, 0.065), skin)
+    _child_sphere(person, Vector3(0.22, 1.77, 0), Vector3(0.055, 0.085, 0.065), skin)
+    var eye_white: Material = _material(Color(0.94, 0.91, 0.83))
+    var eye_dark: Material = _material(Color(0.035, 0.025, 0.02))
+    for side in [-1.0, 1.0]:
+        _child_sphere(person, Vector3(side * 0.082, 1.80, -0.202), Vector3(0.043, 0.034, 0.018), eye_white)
+        _child_sphere(person, Vector3(side * 0.082, 1.80, -0.221), Vector3(0.018, 0.025, 0.012), eye_dark)
+        _child_box(person, Vector3(0.075, 0.018, 0.022), Vector3(side * 0.082, 1.855, -0.205), hair)
+    _child_sphere(person, Vector3(0, 1.735, -0.222), Vector3(0.034, 0.045, 0.032), skin)
+    _child_box(person, Vector3(0.075, 0.014, 0.018), Vector3(0, 1.675, -0.214), _material(Color(0.25, 0.08, 0.075)))
     var left_arm := Node3D.new()
     left_arm.name = "LeftArmPivot"
-    left_arm.position = Vector3(-0.29, 1.40, 0)
+    left_arm.position = Vector3(-0.27, 1.39, 0)
     person.add_child(left_arm)
-    _child_box(left_arm, Vector3(0.15, 0.55, 0.16), Vector3(0, -0.27, 0), shirt)
-    _child_sphere(left_arm, Vector3(0, -0.57, 0), Vector3(0.09, 0.10, 0.09), skin)
+    _child_sphere(left_arm, Vector3(0, -0.22, 0), Vector3(0.105, 0.25, 0.105), shirt)
+    _child_sphere(left_arm, Vector3(0, -0.43, 0), Vector3(0.075, 0.19, 0.075), skin)
+    _child_sphere(left_arm, Vector3(0, -0.57, -0.005), Vector3(0.085, 0.10, 0.075), skin)
     var right_arm := Node3D.new()
     right_arm.name = "RightArmPivot"
-    right_arm.position = Vector3(0.29, 1.40, 0)
+    right_arm.position = Vector3(0.27, 1.39, 0)
     person.add_child(right_arm)
-    _child_box(right_arm, Vector3(0.15, 0.55, 0.16), Vector3(0, -0.27, 0), shirt)
-    _child_sphere(right_arm, Vector3(0, -0.57, 0), Vector3(0.09, 0.10, 0.09), skin)
+    _child_sphere(right_arm, Vector3(0, -0.22, 0), Vector3(0.105, 0.25, 0.105), shirt)
+    _child_sphere(right_arm, Vector3(0, -0.43, 0), Vector3(0.075, 0.19, 0.075), skin)
+    _child_sphere(right_arm, Vector3(0, -0.57, -0.005), Vector3(0.085, 0.10, 0.075), skin)
 
     var left_leg := Node3D.new()
     left_leg.name = "LeftLegPivot"
     left_leg.position = Vector3(-0.13, 0.82, 0)
     person.add_child(left_leg)
-    _child_box(left_leg, Vector3(0.17, 0.62, 0.19), Vector3(0, -0.31, 0), trousers)
+    _child_sphere(left_leg, Vector3(0, -0.28, 0), Vector3(0.105, 0.31, 0.115), trousers)
+    _child_sphere(left_leg, Vector3(0, -0.52, 0), Vector3(0.085, 0.23, 0.09), trousers)
+    _child_box(left_leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
     var right_leg := Node3D.new()
     right_leg.name = "RightLegPivot"
     right_leg.position = Vector3(0.13, 0.82, 0)
     person.add_child(right_leg)
-    _child_box(right_leg, Vector3(0.17, 0.62, 0.19), Vector3(0, -0.31, 0), trousers)
+    _child_sphere(right_leg, Vector3(0, -0.28, 0), Vector3(0.105, 0.31, 0.115), trousers)
+    _child_sphere(right_leg, Vector3(0, -0.52, 0), Vector3(0.085, 0.23, 0.09), trousers)
+    _child_box(right_leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
 
 func _car(pos: Vector3, direction: Vector3, yaw: float) -> void:
     var car := Node3D.new()
