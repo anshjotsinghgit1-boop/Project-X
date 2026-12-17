@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+@export var show_diagnostics := false
+
 var move_touch_id := -1
 var look_touch_id := -1
 var jump_touch_id := -1
@@ -35,6 +37,7 @@ func _build_hud() -> void:
     diagnostic_label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 1.0))
     diagnostic_label.add_theme_constant_override("outline_size", 5)
     diagnostic_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    diagnostic_label.visible = show_diagnostics
     add_child(diagnostic_label)
 
     joystick_base = ColorRect.new()
