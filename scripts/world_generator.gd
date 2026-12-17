@@ -76,14 +76,14 @@ func _make_block(center: Vector3) -> void:
         _add_box("Awning", Vector3(width * 0.72, 0.22, 1.1), building_pos + Vector3(0, -height * 0.5 + 3.1, -depth * 0.58), _material(Color(0.55, 0.18, 0.12)), false)
 
 func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
-    var floors := max(1, int(height / 3.2))
-    var columns := max(2, int(width / 2.8))
+    var floors: int = maxi(1, int(height / 3.2))
+    var columns: int = maxi(2, int(width / 2.8))
     for floor_i in range(floors):
-        var y := -height * 0.5 + 2.1 + floor_i * 3.0
+        var y: float = -height * 0.5 + 2.1 + floor_i * 3.0
         if y > height * 0.5 - 0.7:
             continue
         for col in range(columns):
-            var x := -width * 0.5 + (col + 0.5) * width / columns
+            var x: float = -width * 0.5 + (col + 0.5) * width / float(columns)
             _add_box("FacadeWindow", Vector3(1.15, 1.35, 0.08), pos + Vector3(x, y, -depth * 0.505), window_material, false)
             _add_box("WindowSill", Vector3(1.3, 0.10, 0.14), pos + Vector3(x, y - 0.76, -depth * 0.51), trim_material, false)
             _add_box("SideWindow", Vector3(0.08, 1.25, 1.0), pos + Vector3(width * 0.505, y, x * depth / width), window_material, false)
