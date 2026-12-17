@@ -11,7 +11,7 @@ extends CharacterBody3D
 @export var turn_rate := 16.0
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var camera_pitch := -0.20
+var camera_pitch := -0.08
 var camera_yaw := 0.0
 var hud: Node
 var character_root: Node3D
