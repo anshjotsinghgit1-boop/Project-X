@@ -96,11 +96,6 @@ func _build_character() -> void:
     _part("LeftEye", SphereMesh.new(), Vector3(-0.085, 0.70, -0.202), Vector3(0.025, 0.035, 0.018), Color(0.025, 0.02, 0.018))
     _part("RightEye", SphereMesh.new(), Vector3(0.085, 0.70, -0.202), Vector3(0.025, 0.035, 0.018), Color(0.025, 0.02, 0.018))
     _part("Nose", SphereMesh.new(), Vector3(0, 0.645, -0.222), Vector3(0.035, 0.05, 0.035), Color(0.60, 0.39, 0.29))
-    _part("LeftShoe", BoxMesh.new(), Vector3(-0.14, -0.84, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
-    _part("RightShoe", BoxMesh.new(), Vector3(0.14, -0.84, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
-    _part("LeftSole", BoxMesh.new(), Vector3(-0.14, -0.89, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
-    _part("RightSole", BoxMesh.new(), Vector3(0.14, -0.89, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
-
     left_arm_pivot = _make_pivot("LeftArmPivot", Vector3(-0.36, 0.29, 0))
     right_arm_pivot = _make_pivot("RightArmPivot", Vector3(0.36, 0.29, 0))
     _part_on(left_arm_pivot, "Sleeve", CapsuleMesh.new(), Vector3(0, -0.19, 0), Vector3(0.115, 0.26, 0.12), Color(0.045, 0.15, 0.40))
@@ -112,6 +107,10 @@ func _build_character() -> void:
     right_leg_pivot = _make_pivot("RightLegPivot", Vector3(0.14, -0.34, 0))
     _part_on(left_leg_pivot, "Trousers", CapsuleMesh.new(), Vector3(0, -0.27, 0), Vector3(0.135, 0.36, 0.14), Color(0.075, 0.085, 0.12))
     _part_on(right_leg_pivot, "Trousers", CapsuleMesh.new(), Vector3(0, -0.27, 0), Vector3(0.135, 0.36, 0.14), Color(0.075, 0.085, 0.12))
+    _part_on(left_leg_pivot, "Shoe", BoxMesh.new(), Vector3(0, -0.61, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
+    _part_on(right_leg_pivot, "Shoe", BoxMesh.new(), Vector3(0, -0.61, -0.075), Vector3(0.19, 0.11, 0.34), Color(0.025, 0.03, 0.045))
+    _part_on(left_leg_pivot, "Sole", BoxMesh.new(), Vector3(0, -0.665, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
+    _part_on(right_leg_pivot, "Sole", BoxMesh.new(), Vector3(0, -0.665, -0.075), Vector3(0.195, 0.035, 0.345), Color(0.72, 0.72, 0.75))
 
 func _make_pivot(label: String, pos: Vector3) -> Node3D:
     var node := Node3D.new()
