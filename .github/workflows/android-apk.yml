@@ -74,18 +74,36 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Project X,C=IN"
 
-      - name: Import project
+      - name: Import project and reject script errors
         shell: bash
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --editor --path . --quit
+          "$GODOT_BIN" --headless --editor --path . --quit 2>&1 | tee godot-import.log
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' godot-import.log; then
+            echo "::error::Godot reported script errors during import"
+            exit 1
+          fi
+
+      - name: Validate main scene runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path . --quit-after 10 2>&1 | tee godot-runtime.log
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' godot-runtime.log; then
+            echo "::error::Godot reported script errors while running the main scene"
+            exit 1
+          fi
 
       - name: Export debug APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          "$GODOT_BIN" --headless --path . --export-debug "Android" build/ProjectX-debug.apk
+          "$GODOT_BIN" --headless --path . --export-debug "Android" build/ProjectX-debug.apk 2>&1 | tee godot-export.log
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to load script' godot-export.log; then
+            echo "::error::Godot reported script errors during APK export"
+            exit 1
+          fi
           test -s build/ProjectX-debug.apk
 
       - name: Upload APK
