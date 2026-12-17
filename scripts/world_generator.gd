@@ -12,11 +12,54 @@ var window_material: StandardMaterial3D
 var trim_material: StandardMaterial3D
 var road_material: StandardMaterial3D
 var sidewalk_material: StandardMaterial3D
+var pedestrians: Array[Node3D] = []
+var traffic_cars: Array[Node3D] = []
+var city_half_extent: float = 0.0
 
 func _ready() -> void:
     rng.seed = seed_value
+    city_half_extent = city_blocks * block_size * 0.5
     _make_materials()
     _build_city()
+
+func _process(delta: float) -> void:
+    var limit: float = city_half_extent + road_width + 7.0
+    for person: Node3D in pedestrians:
+        var direction: Vector3 = person.get_meta("walk_direction", Vector3.FORWARD)
+        var speed: float = float(person.get_meta("walk_speed", 1.0))
+        person.position += direction * speed * delta
+        if direction.x > 0.5 and person.position.x > limit:
+            person.position.x = -limit
+        elif direction.x < -0.5 and person.position.x < -limit:
+            person.position.x = limit
+        elif direction.z > 0.5 and person.position.z > limit:
+            person.position.z = -limit
+        elif direction.z < -0.5 and person.position.z < -limit:
+            person.position.z = limit
+        var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
+        person.set_meta("walk_phase", phase)
+        var swing: float = sin(phase) * 0.48
+        var left_leg: Node3D = person.get_node("LeftLegPivot")
+        var right_leg: Node3D = person.get_node("RightLegPivot")
+        var left_arm: Node3D = person.get_node("LeftArmPivot")
+        var right_arm: Node3D = person.get_node("RightArmPivot")
+        left_leg.rotation.x = swing
+        right_leg.rotation.x = -swing
+        left_arm.rotation.x = -swing * 0.7
+        right_arm.rotation.x = swing * 0.7
+
+    for car: Node3D in traffic_cars:
+        var direction: Vector3 = car.get_meta("drive_direction", Vector3.FORWARD)
+        var speed: float = float(car.get_meta("drive_speed", 3.0))
+        car.position += direction * speed * delta
+        if direction.x > 0.5 and car.position.x > limit:
+            car.position.x = -limit
+        elif direction.x < -0.5 and car.position.x < -limit:
+            car.position.x = limit
+        elif direction.z > 0.5 and car.position.z > limit:
+            car.position.z = -limit
+        elif direction.z < -0.5 and car.position.z < -limit:
+            car.position.z = limit
 
 func _make_materials() -> void:
     for color in [Color(0.68, 0.57, 0.43), Color(0.48, 0.52, 0.55), Color(0.72, 0.69, 0.60), Color(0.34, 0.42, 0.48), Color(0.60, 0.48, 0.38), Color(0.75, 0.73, 0.67)]:
@@ -89,36 +132,88 @@ func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
             _add_box("SideWindow", Vector3(0.08, 1.25, 1.0), pos + Vector3(width * 0.505, y, x * depth / width), window_material, false)
 
 func _populate_streets(half: float) -> void:
-    for i in range(16):
-        var p := rng.randf_range(-half + 8, half - 8)
-        var q := rng.randf_range(-half + 8, half - 8)
-        _person(Vector3(p, 0.28, q), rng.randf_range(0, TAU))
-    for i in range(12):
-        var p := rng.randf_range(-half + 8, half - 8)
-        var q := rng.randf_range(-half + 8, half - 8)
-        _car(Vector3(p, 0.12, q), rng.randf_range(0, TAU))
+    # Pedestrians use the sidewalk strips beside the roads, not random building plots.
+    for i in range(18):
+        var lane_index: int = rng.randi_range(0, city_blocks)
+        var lane: float = -half + lane_index * block_size
+        var along: float = rng.randf_range(-half, half)
+        var horizontal: bool = rng.randf() > 0.5
+        var side: float = -1.0 if rng.randf() > 0.5 else 1.0
+        var pos: Vector3
+        var direction: Vector3
+        if horizontal:
+            pos = Vector3(along, 0.25, lane + side * (road_width * 0.5 + 1.65))
+            direction = Vector3.RIGHT if rng.randf() > 0.5 else Vector3.LEFT
+        else:
+            pos = Vector3(lane + side * (road_width * 0.5 + 1.65), 0.25, along)
+            direction = Vector3.FORWARD if rng.randf() > 0.5 else Vector3.BACK
+        _person(pos, direction)
 
-func _person(pos: Vector3, yaw: float) -> void:
+    # Traffic follows the grid in straight lanes and wraps around the city edge.
+    for i in range(6):
+        var lane: float = -half + i * block_size
+        var x_pos: float = rng.randf_range(-half, half)
+        _car(Vector3(x_pos, 0.0, lane - road_width * 0.25), Vector3.RIGHT, -PI * 0.5)
+        var z_pos: float = rng.randf_range(-half, half)
+        _car(Vector3(lane + road_width * 0.25, 0.0, z_pos), Vector3.BACK, 0.0)
+
+func _person(pos: Vector3, direction: Vector3) -> void:
     var person := Node3D.new()
     person.position = pos
-    person.rotation.y = yaw
+    person.rotation.y = atan2(-direction.x, -direction.z)
+    person.set_meta("walk_direction", direction)
+    person.set_meta("walk_speed", rng.randf_range(0.8, 1.45))
+    person.set_meta("walk_phase", rng.randf_range(0.0, TAU))
     add_child(person)
-    var shirt := _material([Color(0.12, 0.32, 0.68), Color(0.65, 0.20, 0.15), Color(0.18, 0.48, 0.30), Color(0.68, 0.58, 0.32)][rng.randi_range(0, 3)])
-    _child_box(person, Vector3(0.42, 0.68, 0.25), Vector3(0, 0.88, 0), shirt)
-    _child_sphere(person, Vector3(0, 1.38, 0), Vector3(0.27, 0.29, 0.26), _material(Color(0.68, 0.49, 0.36)))
-    _child_box(person, Vector3(0.17, 0.58, 0.19), Vector3(-0.12, 0.32, 0), _material(Color(0.12, 0.13, 0.16)))
-    _child_box(person, Vector3(0.17, 0.58, 0.19), Vector3(0.12, 0.32, 0), _material(Color(0.12, 0.13, 0.16)))
+    pedestrians.append(person)
 
-func _car(pos: Vector3, yaw: float) -> void:
+    var shirt_colors: Array[Color] = [Color(0.12, 0.32, 0.68), Color(0.65, 0.20, 0.15), Color(0.18, 0.48, 0.30), Color(0.68, 0.58, 0.32), Color(0.30, 0.22, 0.48)]
+    var shirt: Material = _material(shirt_colors[rng.randi_range(0, shirt_colors.size() - 1)])
+    var skin: Material = _material(Color(0.68, 0.49, 0.36))
+    var trousers: Material = _material(Color(0.12, 0.13, 0.16))
+    _child_box(person, Vector3(0.48, 0.72, 0.28), Vector3(0, 1.12, 0), shirt)
+    _child_sphere(person, Vector3(0, 1.72, 0), Vector3(0.25, 0.29, 0.24), skin)
+    _child_sphere(person, Vector3(0, 1.88, 0.015), Vector3(0.255, 0.12, 0.245), _material(Color(0.06, 0.045, 0.035)))
+
+    var left_arm := Node3D.new()
+    left_arm.name = "LeftArmPivot"
+    left_arm.position = Vector3(-0.29, 1.40, 0)
+    person.add_child(left_arm)
+    _child_box(left_arm, Vector3(0.15, 0.55, 0.16), Vector3(0, -0.27, 0), shirt)
+    _child_sphere(left_arm, Vector3(0, -0.57, 0), Vector3(0.09, 0.10, 0.09), skin)
+    var right_arm := Node3D.new()
+    right_arm.name = "RightArmPivot"
+    right_arm.position = Vector3(0.29, 1.40, 0)
+    person.add_child(right_arm)
+    _child_box(right_arm, Vector3(0.15, 0.55, 0.16), Vector3(0, -0.27, 0), shirt)
+    _child_sphere(right_arm, Vector3(0, -0.57, 0), Vector3(0.09, 0.10, 0.09), skin)
+
+    var left_leg := Node3D.new()
+    left_leg.name = "LeftLegPivot"
+    left_leg.position = Vector3(-0.13, 0.82, 0)
+    person.add_child(left_leg)
+    _child_box(left_leg, Vector3(0.17, 0.62, 0.19), Vector3(0, -0.31, 0), trousers)
+    var right_leg := Node3D.new()
+    right_leg.name = "RightLegPivot"
+    right_leg.position = Vector3(0.13, 0.82, 0)
+    person.add_child(right_leg)
+    _child_box(right_leg, Vector3(0.17, 0.62, 0.19), Vector3(0, -0.31, 0), trousers)
+
+func _car(pos: Vector3, direction: Vector3, yaw: float) -> void:
     var car := Node3D.new()
     car.position = pos
     car.rotation.y = yaw
+    car.set_meta("drive_direction", direction)
+    car.set_meta("drive_speed", rng.randf_range(3.0, 5.2))
     add_child(car)
-    var paint := _material([Color(0.65, 0.12, 0.10), Color(0.12, 0.25, 0.58), Color(0.72, 0.70, 0.62), Color(0.12, 0.13, 0.15), Color(0.15, 0.42, 0.28)][rng.randi_range(0, 4)], 0.35)
+    traffic_cars.append(car)
+    var paint_colors: Array[Color] = [Color(0.65, 0.12, 0.10), Color(0.12, 0.25, 0.58), Color(0.72, 0.70, 0.62), Color(0.12, 0.13, 0.15), Color(0.15, 0.42, 0.28)]
+    var paint := _material(paint_colors[rng.randi_range(0, paint_colors.size() - 1)], 0.35)
+    var glass := _material(Color(0.08, 0.16, 0.22), 0.22)
     _child_box(car, Vector3(1.85, 0.62, 3.7), Vector3(0, 0.62, 0), paint)
-    _child_box(car, Vector3(1.48, 0.72, 1.85), Vector3(0, 1.22, -0.18), _material(Color(0.13, 0.22, 0.28), 0.25))
-    _child_box(car, Vector3(1.68, 0.12, 0.12), Vector3(0, 0.54, -1.88), _material(Color(0.92, 0.86, 0.62)))
-    _child_box(car, Vector3(1.68, 0.12, 0.12), Vector3(0, 0.54, 1.88), _material(Color(0.65, 0.08, 0.06)))
+    _child_box(car, Vector3(1.48, 0.72, 1.85), Vector3(0, 1.22, -0.18), glass)
+    _child_box(car, Vector3(1.68, 0.12, 0.12), Vector3(0, 0.54, -1.88), _material(Color(0.98, 0.90, 0.66), 0.25))
+    _child_box(car, Vector3(1.68, 0.12, 0.12), Vector3(0, 0.54, 1.88), _material(Color(0.72, 0.06, 0.04), 0.3))
     for side in [-1, 1]:
         for end in [-1, 1]:
             var wheel := MeshInstance3D.new()
