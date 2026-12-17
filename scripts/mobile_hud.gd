@@ -90,11 +90,11 @@ func _process(delta: float) -> void:
     if diagnostic_timer < 0.12 or diagnostic_label == null:
         return
     diagnostic_timer = 0.0
-    var player := get_parent().get_node_or_null("Player")
+    var player := get_parent().get_node_or_null("Player") as CharacterBody3D
     var world := get_parent().get_node_or_null("World")
     var world_nodes := world.get_child_count() if world != null else -1
     if player != null:
-        var input_value: Vector2 = player.debug_input_vector
+        var input_value: Vector2 = player.get("debug_input_vector")
         diagnostic_label.text = "DIAGNOSTICS | world nodes: %d\nPlayer: %s | grounded: %s\nVelocity: %s\nJoystick: %s | touch: %s" % [
             world_nodes,
             str(player.global_position.round()),
