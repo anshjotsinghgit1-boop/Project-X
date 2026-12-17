@@ -10,6 +10,9 @@ var jump_requested := false
 var sprint_pressed := false
 var joystick_base: ColorRect
 var joystick_knob: ColorRect
+var diagnostic_label: Label
+var touch_status := "waiting for touch"
+var diagnostic_timer := 0.0
 
 func _ready() -> void:
     layer = 10
@@ -17,6 +20,17 @@ func _ready() -> void:
 
 func _build_hud() -> void:
     var screen := get_viewport().get_visible_rect().size
+
+    diagnostic_label = Label.new()
+    diagnostic_label.name = "LiveDiagnostics"
+    diagnostic_label.position = Vector2(16, 42)
+    diagnostic_label.size = Vector2(760, 150)
+    diagnostic_label.add_theme_font_size_override("font_size", 17)
+    diagnostic_label.add_theme_color_override("font_color", Color.WHITE)
+    diagnostic_label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 1.0))
+    diagnostic_label.add_theme_constant_override("outline_size", 5)
+    diagnostic_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(diagnostic_label)
 
     joystick_base = ColorRect.new()
     joystick_base.color = Color(0.03, 0.05, 0.08, 0.48)
@@ -71,6 +85,27 @@ func _add_visual_button(text_value: String, top_left: Vector2, bottom_right: Vec
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     panel.add_child(label)
 
+func _process(delta: float) -> void:
+    diagnostic_timer += delta
+    if diagnostic_timer < 0.12 or diagnostic_label == null:
+        return
+    diagnostic_timer = 0.0
+    var player := get_parent().get_node_or_null("Player")
+    var world := get_parent().get_node_or_null("World")
+    var world_nodes := world.get_child_count() if world != null else -1
+    if player != null:
+        var input_value: Vector2 = player.debug_input_vector
+        diagnostic_label.text = "DIAGNOSTICS | world nodes: %d\nPlayer: %s | grounded: %s\nVelocity: %s\nJoystick: %s | touch: %s" % [
+            world_nodes,
+            str(player.global_position.round()),
+            str(player.is_on_floor()),
+            str(player.velocity.round()),
+            str(input_value.snapped(Vector2(0.01, 0.01))),
+            touch_status
+        ]
+    else:
+        diagnostic_label.text = "DIAGNOSTICS | Player node missing | world nodes: %d" % world_nodes
+
 func get_move_vector() -> Vector2:
     return move_vector
 
@@ -87,18 +122,23 @@ func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed:
             if event.position.x > screen.x - 145 and event.position.y > screen.y - 160:
+                touch_status = "JUMP touch detected"
                 jump_touch_id = event.index
                 jump_requested = true
             elif event.position.x > screen.x - 270 and event.position.x <= screen.x - 145 and event.position.y > screen.y - 145:
+                touch_status = "SPRINT touch detected"
                 sprint_touch_id = event.index
                 sprint_pressed = true
             elif event.position.x < screen.x * 0.55 and event.position.y > screen.y * 0.35 and move_touch_id == -1:
+                touch_status = "MOVE touch detected"
                 move_touch_id = event.index
                 move_origin = Vector2(min(105.0, screen.x * 0.22), screen.y - 105.0)
                 _update_move(event.position)
             elif event.position.x >= screen.x * 0.55 and look_touch_id == -1:
+                touch_status = "LOOK touch detected"
                 look_touch_id = event.index
         else:
+            touch_status = "touch released"
             if event.index == move_touch_id:
                 move_touch_id = -1
                 move_vector = Vector2.ZERO
@@ -112,6 +152,7 @@ func _input(event: InputEvent) -> void:
                 sprint_pressed = false
     elif event is InputEventScreenDrag:
         if event.index == move_touch_id:
+            touch_status = "MOVE drag detected"
             _update_move(event.position)
         elif event.index == look_touch_id:
             var player := get_parent().get_node_or_null("Player")

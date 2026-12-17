@@ -9,6 +9,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.12
 var hud: Node
 var character_root: Node3D
+var debug_input_vector := Vector2.ZERO
 
 @onready var pivot: Node3D = $CameraPivot
 
@@ -43,6 +44,7 @@ func _physics_process(delta: float) -> void:
     if hud != null:
         input_vector += hud.get_move_vector()
     input_vector = input_vector.limit_length(1.0)
+    debug_input_vector = input_vector
 
     var yaw := global_rotation.y
     var forward := Vector3(sin(yaw), 0.0, -cos(yaw))
