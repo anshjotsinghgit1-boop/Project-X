@@ -501,6 +501,7 @@ func _person(pos: Vector3, direction: Vector3) -> void:
         var character := character_scene.instantiate() as Node3D
         if character != null:
             character.name = "PedestrianCharacter"
+            character.position = Vector3(0.0, -0.25, 0.0)
             character.scale = Vector3.ONE * 1.7
             person.add_child(character)
             var anim := _find_character_animation_player(character)
