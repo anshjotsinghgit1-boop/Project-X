@@ -126,34 +126,33 @@ func request_punch() -> void:
         city_world.react_to_punch(global_position, forward)
 
 func _build_character() -> void:
-	var old_visual := get_node_or_null("Visual")
-	if old_visual is MeshInstance3D:
-		old_visual.visible = false
+    var old_visual := get_node_or_null("Visual")
+    if old_visual is MeshInstance3D:
+        old_visual.visible = false
 
-	character_root = Node3D.new()
-	character_root.name = "CharacterModel"
-	add_child(character_root)
+    character_root = Node3D.new()
+    character_root.name = "CharacterModel"
+    add_child(character_root)
 
-	var character_scene := load("res://assets/characters/71093.glb") as PackedScene
-	if character_scene == null:
-		push_error("Could not load custom character: res://assets/characters/71093.glb")
-		return
+    var character_scene := load("res://assets/characters/71093.glb") as PackedScene
+    if character_scene == null:
+        push_error("Could not load custom character: res://assets/characters/71093.glb")
+        return
 
-	var imported_character := character_scene.instantiate() as Node3D
-	if imported_character == null:
-		push_error("Custom character scene did not instantiate as Node3D")
-		return
+    var imported_character := character_scene.instantiate() as Node3D
+    if imported_character == null:
+        push_error("Custom character scene did not instantiate as Node3D")
+        return
 
-	imported_character.name = "ImportedCharacter"
-	# The GLB mesh is approximately 1 metre tall and centered at its origin.
-	# Scale it to human height and lift it so its feet sit near the ground.
-	imported_character.scale = Vector3.ONE * 1.7
-	imported_character.position = Vector3(0.0, 0.9, 0.0)
-	character_root.add_child(imported_character)
+    imported_character.name = "ImportedCharacter"
+    # Adjust scale and offset after checking the model in-game.
+    imported_character.scale = Vector3.ONE * 1.7
+    imported_character.position = Vector3(0.0, 0.9, 0.0)
+    character_root.add_child(imported_character)
 
 
 func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) -> void:
-	if character_root == null:
-		return
-	var moving := horizontal_speed > 0.35
-	character_root.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.018 if moving else 0.0
+    if character_root == null:
+        return
+    var moving := horizontal_speed > 0.35
+    character_root.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.018 if moving else 0.0
