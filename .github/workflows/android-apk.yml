@@ -83,6 +83,7 @@ jobs:
           python3 fix_animation.py
           python3 fix_walk.py
           python3 build_walk.py
+          python3 validate_character.py
 
       - name: Import project and reject script errors
         shell: bash
