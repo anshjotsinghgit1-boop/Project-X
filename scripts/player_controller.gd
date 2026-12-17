@@ -16,11 +16,17 @@ var right_arm_pivot: Node3D
 var left_leg_pivot: Node3D
 var right_leg_pivot: Node3D
 var torso_mesh: MeshInstance3D
+var current_vehicle: Node3D
+var city_world: Node
+var punch_timer := 0.0
+var punch_cooldown := 0.0
+var vehicle_speed := 13.0
 
 @onready var pivot: Node3D = $CameraPivot
 
 func _ready() -> void:
     hud = get_node_or_null("../HUD")
+    city_world = get_node_or_null("../World")
     pivot.rotation.x = camera_pitch
     _build_character()
 
@@ -34,14 +40,19 @@ func add_touch_look(delta: Vector2) -> void:
     pivot.rotation.x = camera_pitch
 
 func _physics_process(delta: float) -> void:
-    if not is_on_floor():
-        velocity.y -= gravity * delta
+    if current_vehicle == null:
+        if not is_on_floor():
+            velocity.y -= gravity * delta
+        else:
+            var jump_now := Input.is_action_just_pressed("jump")
+            if hud != null:
+                jump_now = jump_now or hud.consume_jump_request()
+            if jump_now:
+                velocity.y = jump_velocity
     else:
-        var jump_now := Input.is_action_just_pressed("jump")
-        if hud != null:
-            jump_now = jump_now or hud.consume_jump_request()
-        if jump_now:
-            velocity.y = jump_velocity
+        velocity.y = 0.0
+    punch_timer = maxf(0.0, punch_timer - delta)
+    punch_cooldown = maxf(0.0, punch_cooldown - delta)
 
     var input_vector := Vector2(
         Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
@@ -62,17 +73,55 @@ func _physics_process(delta: float) -> void:
         sprinting = sprinting or hud.get_sprint_pressed()
     var speed := sprint_speed if sprinting else move_speed
 
-    if direction.length_squared() > 0.001:
-        velocity.x = direction.x * speed
-        velocity.z = direction.z * speed
-        var target_yaw := atan2(-direction.x, -direction.z)
-        rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 9.0 * delta))
+    if current_vehicle != null:
+        if direction.length_squared() > 0.001:
+            var vehicle_yaw := atan2(-direction.x, -direction.z)
+            rotation.y = lerp_angle(rotation.y, vehicle_yaw, min(1.0, 5.0 * delta))
+            global_position += direction * vehicle_speed * delta
+        current_vehicle.global_position = global_position
+        current_vehicle.rotation.y = rotation.y
+        velocity = Vector3.ZERO
     else:
-        velocity.x = move_toward(velocity.x, 0.0, move_speed * 10.0 * delta)
-        velocity.z = move_toward(velocity.z, 0.0, move_speed * 10.0 * delta)
-
-    move_and_slide()
+        if direction.length_squared() > 0.001:
+            velocity.x = direction.x * speed
+            velocity.z = direction.z * speed
+            var target_yaw := atan2(-direction.x, -direction.z)
+            rotation.y = lerp_angle(rotation.y, target_yaw, min(1.0, 9.0 * delta))
+        else:
+            velocity.x = move_toward(velocity.x, 0.0, move_speed * 10.0 * delta)
+            velocity.z = move_toward(velocity.z, 0.0, move_speed * 10.0 * delta)
+        move_and_slide()
     _animate_character(delta, Vector2(velocity.x, velocity.z).length(), sprinting)
+
+func request_enter_exit_vehicle() -> void:
+    if current_vehicle != null:
+        var old_vehicle := current_vehicle
+        current_vehicle = null
+        global_position = old_vehicle.global_position + Vector3(cos(rotation.y) * 2.2, 0.0, sin(rotation.y) * 2.2)
+        character_root.visible = true
+        var body_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+        if body_shape != null:
+            body_shape.disabled = false
+        return
+    if city_world != null and city_world.has_method("find_nearest_car"):
+        var found: Node3D = city_world.find_nearest_car(global_position, 5.5)
+        if found != null:
+            current_vehicle = found
+            global_position = found.global_position
+            rotation.y = found.rotation.y
+            character_root.visible = false
+            var body_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+            if body_shape != null:
+                body_shape.disabled = true
+
+func request_punch() -> void:
+    if current_vehicle != null or punch_cooldown > 0.0:
+        return
+    punch_timer = 0.24
+    punch_cooldown = 0.55
+    if city_world != null and city_world.has_method("react_to_punch"):
+        var forward := Vector3(sin(rotation.y), 0.0, -cos(rotation.y))
+        city_world.react_to_punch(global_position, forward)
 
 func _build_character() -> void:
     var old_visual := get_node_or_null("Visual")
@@ -146,7 +195,7 @@ func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) 
     left_leg_pivot.rotation.x = swing
     right_leg_pivot.rotation.x = -swing
     left_arm_pivot.rotation.x = -swing * 0.78
-    right_arm_pivot.rotation.x = swing * 0.78
+    right_arm_pivot.rotation.x = -1.25 if punch_timer > 0.0 else swing * 0.78
     character_root.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.018 if moving else 0.0
     if torso_mesh != null:
         torso_mesh.rotation.z = sin(animation_clock * 2.0) * 0.025 if moving else 0.0
