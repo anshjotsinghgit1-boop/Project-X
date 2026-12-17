@@ -9,6 +9,9 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.20
 var hud: Node
 var character_root: Node3D
+var character_animation_player: AnimationPlayer
+var walk_animation_name := ""
+var idle_animation_name := ""
 var debug_input_vector := Vector2.ZERO
 var animation_clock := 0.0
 var left_arm_pivot: Node3D
@@ -134,7 +137,7 @@ func _build_character() -> void:
     character_root.name = "CharacterModel"
     add_child(character_root)
 
-    var character_scene := load("res://assets/characters/71093.glb") as PackedScene
+    var character_scene := load("res://assets/characters/71093_walk_test.glb") as PackedScene
     if character_scene == null:
         push_error("Could not load custom character: res://assets/characters/71093.glb")
         return
@@ -150,9 +153,50 @@ func _build_character() -> void:
     imported_character.position = Vector3(0.0, 0.9, 0.0)
     character_root.add_child(imported_character)
 
-
-func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) -> void:
-    if character_root == null:
+    character_animation_player = _find_animation_player(imported_character)
+    if character_animation_player == null:
+        push_error("The animated GLB has no AnimationPlayer. Check the GLB import.")
         return
+
+    for animation_name in character_animation_player.get_animation_list():
+        var clip := character_animation_player.get_animation(animation_name)
+        if clip != null and animation_name.to_lower().contains("loop"):
+            clip.loop_mode = Animation.LOOP_LINEAR
+        if animation_name.to_lower().contains("walk"):
+            walk_animation_name = animation_name
+        elif animation_name.to_lower().contains("idle"):
+            idle_animation_name = animation_name
+
+    if idle_animation_name != "":
+        character_animation_player.play(idle_animation_name)
+    elif walk_animation_name != "":
+        character_animation_player.play(walk_animation_name)
+
+func _find_animation_player(root: Node) -> AnimationPlayer:
+    if root is AnimationPlayer:
+        return root as AnimationPlayer
+    for child in root.get_children():
+        var found := _find_animation_player(child)
+        if found != null:
+            return found
+    return null
+
+func _animate_character(_delta: float, horizontal_speed: float, sprinting: bool) -> void:
+    if character_animation_player == null:
+        return
+
     var moving := horizontal_speed > 0.35
-    character_root.position.y = sin(Time.get_ticks_msec() * 0.004) * 0.018 if moving else 0.0
+    var target_animation := walk_animation_name if moving else idle_animation_name
+    if target_animation == "":
+        return
+
+    if character_animation_player.current_animation != target_animation:
+        character_animation_player.play(target_animation, 0.18)
+
+    if moving:
+        var base_speed := maxf(move_speed, 0.1)
+        character_animation_player.speed_scale = clampf(horizontal_speed / base_speed, 0.85, 1.65)
+        if sprinting:
+            character_animation_player.speed_scale = maxf(character_animation_player.speed_scale, 1.35)
+    else:
+        character_animation_player.speed_scale = 1.0
