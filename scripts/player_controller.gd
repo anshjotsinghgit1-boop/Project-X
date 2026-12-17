@@ -150,7 +150,7 @@ func _build_character() -> void:
     imported_character.name = "ImportedCharacter"
     # Adjust scale and offset after checking the model in-game.
     imported_character.scale = Vector3.ONE * 1.7
-    imported_character.position = Vector3(0.0, 0.9, 0.0)
+    imported_character.position = Vector3.ZERO
     character_root.add_child(imported_character)
 
     character_animation_player = _find_animation_player(imported_character)
@@ -160,11 +160,14 @@ func _build_character() -> void:
 
     for animation_name in character_animation_player.get_animation_list():
         var clip := character_animation_player.get_animation(animation_name)
-        if clip != null and animation_name.to_lower().contains("loop"):
+        if clip == null:
+            continue
+        var normalized_name := animation_name.to_lower()
+        if normalized_name.contains("walk") or normalized_name.contains("idle"):
             clip.loop_mode = Animation.LOOP_LINEAR
-        if animation_name.to_lower().contains("walk"):
+        if normalized_name.contains("walk"):
             walk_animation_name = animation_name
-        elif animation_name.to_lower().contains("idle"):
+        elif normalized_name.contains("idle"):
             idle_animation_name = animation_name
 
     if idle_animation_name != "":
