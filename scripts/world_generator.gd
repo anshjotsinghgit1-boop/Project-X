@@ -166,6 +166,8 @@ func _build_city() -> void:
         if i % 2 == 0:
             _crosswalk(Vector3(p, 0.12, p))
 
+    _junction_details(half)
+
     for x in range(city_blocks):
         for z in range(city_blocks):
             var center := Vector3(-half + (x + 0.5) * block_size, 0, -half + (z + 0.5) * block_size)
@@ -174,6 +176,69 @@ func _build_city() -> void:
     _car(Vector3(-21, 0.0, -25.0), Vector3.ZERO, 0.0)
     traffic_cars.back().set_meta("drive_speed", 0.0)
     _add_street_props(half)
+
+func _junction_details(half: float) -> void:
+    var paint := _material(Color(0.94, 0.94, 0.88), 0.72)
+    var pole_mat := _material(Color(0.13, 0.15, 0.17), 0.82)
+    var red_mat := _material(Color(0.92, 0.08, 0.06), 0.35)
+    var amber_mat := _material(Color(1.0, 0.62, 0.08), 0.35)
+    var green_mat := _material(Color(0.08, 0.78, 0.22), 0.35)
+    var sign_mat := _material(Color(0.06, 0.24, 0.34), 0.75)
+    # Detailed junctions every third block keep the mobile scene lightweight.
+    for ix in range(0, city_blocks + 1, 3):
+        var px := -half + float(ix) * block_size
+        for iz in range(0, city_blocks + 1, 3):
+            var pz := -half + float(iz) * block_size
+            var center := Vector3(px, 0.0, pz)
+            _crosswalk(center)
+            _road_arrow(center + Vector3(0, 0.17, 10.0), 0.0, paint)
+            _road_arrow(center + Vector3(0, 0.17, -10.0), PI, paint)
+            _road_arrow(center + Vector3(-10.0, 0.17, 0), PI * 0.5, paint)
+            _road_arrow(center + Vector3(10.0, 0.17, 0), -PI * 0.5, paint)
+            _traffic_signal(center + Vector3(-7.0, 0.0, 7.0), pole_mat, red_mat, amber_mat, green_mat)
+            _traffic_signal(center + Vector3(7.0, 0.0, -7.0), pole_mat, red_mat, amber_mat, green_mat)
+            _street_sign(center + Vector3(-7.0, 0.0, -7.0), sign_mat)
+
+func _road_arrow(pos: Vector3, yaw: float, mat: Material) -> void:
+    var arrow := Node3D.new()
+    arrow.position = pos
+    arrow.rotation.y = yaw
+    add_child(arrow)
+    _child_box(arrow, Vector3(0.18, 0.035, 1.25), Vector3(0, 0, 0), mat)
+    var left_head := MeshInstance3D.new()
+    var left_mesh := BoxMesh.new()
+    left_mesh.size = Vector3(0.16, 0.035, 0.58)
+    left_head.mesh = left_mesh
+    left_head.position = Vector3(-0.20, 0, -0.43)
+    left_head.rotation.y = -0.62
+    left_head.material_override = mat
+    arrow.add_child(left_head)
+    var right_head := MeshInstance3D.new()
+    var right_mesh := BoxMesh.new()
+    right_mesh.size = Vector3(0.16, 0.035, 0.58)
+    right_head.mesh = right_mesh
+    right_head.position = Vector3(0.20, 0, -0.43)
+    right_head.rotation.y = 0.62
+    right_head.material_override = mat
+    arrow.add_child(right_head)
+
+func _traffic_signal(pos: Vector3, pole_mat: Material, red_mat: Material, amber_mat: Material, green_mat: Material) -> void:
+    _add_box("TrafficSignalPole", Vector3(0.12, 3.6, 0.12), pos + Vector3(0, 1.8, 0), pole_mat, false)
+    _add_box("TrafficSignalHousing", Vector3(0.48, 1.12, 0.34), pos + Vector3(0, 3.25, 0), pole_mat, false)
+    _add_box("TrafficLightRed", Vector3(0.23, 0.23, 0.08), pos + Vector3(0, 3.62, -0.20), red_mat, false)
+    _add_box("TrafficLightAmber", Vector3(0.23, 0.23, 0.08), pos + Vector3(0, 3.29, -0.20), amber_mat, false)
+    _add_box("TrafficLightGreen", Vector3(0.23, 0.23, 0.08), pos + Vector3(0, 2.96, -0.20), green_mat, false)
+
+func _street_sign(pos: Vector3, sign_mat: Material) -> void:
+    _add_box("StreetSignPost", Vector3(0.10, 2.7, 0.10), pos + Vector3(0, 1.35, 0), sign_mat, false)
+    _add_box("StreetSignBoard", Vector3(1.65, 0.48, 0.12), pos + Vector3(0.62, 2.42, 0), sign_mat, false)
+    var sign := Label3D.new()
+    sign.text = "MAIN RD"
+    sign.font_size = 34
+    sign.pixel_size = 0.009
+    sign.position = pos + Vector3(0.62, 2.28, -0.08)
+    sign.modulate = Color.WHITE
+    add_child(sign)
 
 func _make_block(center: Vector3) -> void:
     if center.distance_to(Vector3(-84, 0, -84)) < 1.0:
