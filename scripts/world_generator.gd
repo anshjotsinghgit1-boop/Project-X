@@ -104,17 +104,22 @@ func _build_city() -> void:
             var center := Vector3(-half + (x + 0.5) * block_size, 0, -half + (z + 0.5) * block_size)
             _make_block(center)
     _populate_streets(half)
+    _car(Vector3(-21, 0.0, -25.0), Vector3.ZERO, 0.0)
+    traffic_cars.back().set_meta("drive_speed", 0.0)
     _add_street_props(half)
 
 func _make_block(center: Vector3) -> void:
-    if center.distance_to(Vector3(-63, 0, -63)) < 1.0:
+    if center.distance_to(Vector3(-84, 0, -84)) < 1.0:
         _landmark(center, "CITY GYM", Color(0.16, 0.32, 0.52))
         return
-    if center.distance_to(Vector3(63, 0, -63)) < 1.0:
+    if center.distance_to(Vector3(84, 0, -84)) < 1.0:
         _landmark(center, "GUN SHOP", Color(0.38, 0.16, 0.13))
         return
-    if center.distance_to(Vector3(-63, 0, 63)) < 1.0:
+    if center.distance_to(Vector3(-84, 0, 84)) < 1.0:
         _landmark(center, "MUMBAI MARKET", Color(0.62, 0.31, 0.10))
+        return
+    if center.distance_to(Vector3(84, 0, 84)) < 1.0:
+        _sports_ground(center)
         return
     var count := rng.randi_range(1, 2)
     for n in range(count):
@@ -166,6 +171,24 @@ func _landmark(center: Vector3, sign_text: String, accent: Color) -> void:
         _add_box("ShopPillar", Vector3(0.55, 4.0, 0.55), center + Vector3(side * 7.2, 2.0, -6.6), trim_material, false)
     _add_box("ShopAwning", Vector3(17.5, 0.28, 1.7), center + Vector3(0, 4.0, -7.3), _material(accent), false)
     _add_box("RoofParapet", Vector3(17.5, 0.55, 13.5), center + Vector3(0, 8.25, 0), trim_material, false)
+
+func _sports_ground(center: Vector3) -> void:
+    var grass := _material(Color(0.12, 0.34, 0.16))
+    var line := _material(Color(0.88, 0.88, 0.78))
+    _add_box("SportsGround", Vector3(25.0, 0.18, 19.0), center + Vector3(0, 0.04, 0), grass, false)
+    _add_box("FieldLineLong", Vector3(0.12, 0.025, 18.0), center + Vector3(0, 0.15, 0), line, false)
+    _add_box("FieldLineSideA", Vector3(24.0, 0.025, 0.12), center + Vector3(0, 0.15, -9.0), line, false)
+    _add_box("FieldLineSideB", Vector3(24.0, 0.025, 0.12), center + Vector3(0, 0.15, 9.0), line, false)
+    for side in [-1.0, 1.0]:
+        _add_box("GoalPost", Vector3(0.18, 2.2, 0.18), center + Vector3(side * 10.8, 1.1, 0), line, false)
+    _add_box("GroundSign", Vector3(13.0, 1.3, 0.3), center + Vector3(0, 3.0, -10.0), _material(Color(0.12, 0.30, 0.17)), false)
+    var sign := Label3D.new()
+    sign.text = "SPORTS GROUND"
+    sign.font_size = 56
+    sign.pixel_size = 0.012
+    sign.position = center + Vector3(0, 2.65, -10.2)
+    sign.modulate = Color.WHITE
+    add_child(sign)
 
 func _add_street_props(half: float) -> void:
     var tree_mat := _material(Color(0.12, 0.34, 0.17))
