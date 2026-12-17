@@ -222,9 +222,11 @@ func _input(event: InputEvent) -> void:
                 move_vector = Vector2.ZERO
                 _place_joystick(move_origin)
                 touch_status = "MOVE touch detected"
-            elif look_touch_id == -1:
+            elif look_touch_id == -1 and event.position.x >= screen.x * 0.38:
+                # The right thumb owns camera look while the left thumb keeps
+                # controlling the joystick. Each finger keeps its own touch ID.
                 look_touch_id = event.index
-                touch_status = "LOOK touch detected"
+                touch_status = "RIGHT THUMB: CAMERA LOOK"
         else:
             _release_touch(event.index)
     elif event is InputEventScreenDrag:
@@ -295,8 +297,15 @@ func _restore_joystick() -> void:
 
 func _update_move(point: Vector2) -> void:
     var delta := point - move_origin
-    move_vector = Vector2(delta.x / JOYSTICK_RADIUS, delta.y / JOYSTICK_RADIUS).limit_length(1.0)
-    joystick_knob.position = move_origin + move_vector * JOYSTICK_RADIUS - joystick_knob.size * 0.5
+    var raw_vector := delta / JOYSTICK_RADIUS
+    var strength := minf(raw_vector.length(), 1.0)
+    # Small centre dead-zone filters accidental finger jitter.
+    if strength < 0.10:
+        move_vector = Vector2.ZERO
+    else:
+        var adjusted_strength := (strength - 0.10) / 0.90
+        move_vector = raw_vector.normalized() * adjusted_strength
+    joystick_knob.position = move_origin + raw_vector.limit_length(1.0) * JOYSTICK_RADIUS - joystick_knob.size * 0.5
 
 func _center_knob() -> void:
     if joystick_knob != null and joystick_base != null:
