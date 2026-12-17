@@ -75,8 +75,6 @@ func _process(delta: float) -> void:
                 if not is_instance_valid(car):
                     continue
                 var car_speed := float(car.get_meta("drive_speed", 0.0))
-                if bool(car.get_meta("player_controlled", false)):
-                    car_speed = float(player.get("vehicle_speed"))
                 if car_speed < 3.0 or float(person.get_meta("car_hit_cooldown", 0.0)) > 0.0:
                     continue
                 if person.global_position.distance_to(car.global_position) < 2.0:
