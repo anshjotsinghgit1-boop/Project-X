@@ -49,6 +49,8 @@ func _process(delta: float) -> void:
         right_arm.rotation.x = swing * 0.7
 
     for car: Node3D in traffic_cars:
+        if bool(car.get_meta("player_controlled", false)):
+            continue
         var direction: Vector3 = car.get_meta("drive_direction", Vector3.FORWARD)
         var speed: float = float(car.get_meta("drive_speed", 3.0))
         car.position += direction * speed * delta
@@ -102,8 +104,18 @@ func _build_city() -> void:
             var center := Vector3(-half + (x + 0.5) * block_size, 0, -half + (z + 0.5) * block_size)
             _make_block(center)
     _populate_streets(half)
+    _add_street_props(half)
 
 func _make_block(center: Vector3) -> void:
+    if center.distance_to(Vector3(-63, 0, -63)) < 1.0:
+        _landmark(center, "CITY GYM", Color(0.16, 0.32, 0.52))
+        return
+    if center.distance_to(Vector3(63, 0, -63)) < 1.0:
+        _landmark(center, "GUN SHOP", Color(0.38, 0.16, 0.13))
+        return
+    if center.distance_to(Vector3(-63, 0, 63)) < 1.0:
+        _landmark(center, "MUMBAI MARKET", Color(0.62, 0.31, 0.10))
+        return
     var count := rng.randi_range(1, 2)
     for n in range(count):
         var width := rng.randf_range(10.0, 17.0)
@@ -115,6 +127,8 @@ func _make_block(center: Vector3) -> void:
         _add_box("Building", Vector3(width, height, depth), building_pos, mat, true)
         _add_box("RoofRim", Vector3(width + 0.5, 0.35, depth + 0.5), building_pos + Vector3(0, height * 0.5, 0), trim_material, false)
         _facade(building_pos, width, height, depth)
+        if height > 15.0:
+            _add_box("RooftopWaterTank", Vector3(2.4, 1.8, 2.4), building_pos + Vector3(width * 0.22, height * 0.5 + 1.0, depth * 0.18), _material(Color(0.16, 0.22, 0.25)), false)
         _add_box("Shopfront", Vector3(width * 0.55, 2.6, 0.12), building_pos + Vector3(0, -height * 0.5 + 1.45, -depth * 0.505), window_material, false)
         _add_box("Awning", Vector3(width * 0.72, 0.22, 1.1), building_pos + Vector3(0, -height * 0.5 + 3.1, -depth * 0.58), _material(Color(0.55, 0.18, 0.12)), false)
 
@@ -130,6 +144,71 @@ func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
             _add_box("FacadeWindow", Vector3(1.15, 1.35, 0.08), pos + Vector3(x, y, -depth * 0.505), window_material, false)
             _add_box("WindowSill", Vector3(1.3, 0.10, 0.14), pos + Vector3(x, y - 0.76, -depth * 0.51), trim_material, false)
             _add_box("SideWindow", Vector3(0.08, 1.25, 1.0), pos + Vector3(width * 0.505, y, x * depth / width), window_material, false)
+            if floor_i % 2 == 0:
+                _add_box("BalconySlab", Vector3(1.55, 0.12, 0.72), pos + Vector3(x, y - 0.92, -depth * 0.54), trim_material, false)
+                _add_box("BalconyRail", Vector3(1.55, 0.48, 0.08), pos + Vector3(x, y - 0.68, -depth * 0.79), _material(Color(0.18, 0.20, 0.21)), false)
+
+func _landmark(center: Vector3, sign_text: String, accent: Color) -> void:
+    var base := _material(Color(0.62, 0.57, 0.48))
+    var glass := _material(Color(0.08, 0.20, 0.25), 0.24)
+    _add_box(sign_text + "_Building", Vector3(17.0, 8.0, 13.0), center + Vector3(0, 4.0, 0), base, true)
+    _add_box(sign_text + "_ShopGlass", Vector3(11.0, 3.0, 0.10), center + Vector3(0, 2.0, -6.56), glass, false)
+    _add_box(sign_text + "_SignBoard", Vector3(14.0, 1.5, 0.32), center + Vector3(0, 6.0, -6.75), _material(accent), false)
+    var sign := Label3D.new()
+    sign.text = sign_text
+    sign.font_size = 64
+    sign.pixel_size = 0.012
+    sign.position = center + Vector3(0, 5.62, -6.95)
+    sign.modulate = Color.WHITE
+    sign.outline_size = 8
+    add_child(sign)
+    for side in [-1.0, 1.0]:
+        _add_box("ShopPillar", Vector3(0.55, 4.0, 0.55), center + Vector3(side * 7.2, 2.0, -6.6), trim_material, false)
+    _add_box("ShopAwning", Vector3(17.5, 0.28, 1.7), center + Vector3(0, 4.0, -7.3), _material(accent), false)
+    _add_box("RoofParapet", Vector3(17.5, 0.55, 13.5), center + Vector3(0, 8.25, 0), trim_material, false)
+
+func _add_street_props(half: float) -> void:
+    var tree_mat := _material(Color(0.12, 0.34, 0.17))
+    var trunk_mat := _material(Color(0.28, 0.18, 0.10))
+    for i in range(10):
+        var x := -half + 12.0 + float(i) * (city_blocks * block_size - 24.0) / 9.0
+        var z := -half + road_width * 0.5 + 4.2
+        _add_box("StreetTreeTrunk", Vector3(0.42, 2.4, 0.42), Vector3(x, 1.2, z), trunk_mat, false)
+        var crown := MeshInstance3D.new()
+        var sphere := SphereMesh.new()
+        sphere.radius = 1.65
+        sphere.height = 3.3
+        crown.mesh = sphere
+        crown.position = Vector3(x, 3.0, z)
+        crown.material_override = tree_mat
+        add_child(crown)
+        if i % 2 == 0:
+            _add_box("RoadsideVendorStall", Vector3(2.8, 1.6, 1.8), Vector3(x + 4.0, 0.9, z + 1.8), _material(Color(0.62, 0.25, 0.10)), false)
+            _add_box("VendorCanopy", Vector3(3.1, 0.16, 2.1), Vector3(x + 4.0, 1.85, z + 1.8), _material(Color(0.83, 0.67, 0.32)), false)
+
+func find_nearest_car(from_position: Vector3, max_distance: float) -> Node3D:
+    var nearest: Node3D = null
+    var best_distance := max_distance
+    for car: Node3D in traffic_cars:
+        var distance := from_position.distance_to(car.global_position)
+        if distance < best_distance:
+            best_distance = distance
+            nearest = car
+    return nearest
+
+func react_to_punch(from_position: Vector3, forward: Vector3) -> void:
+    var nearest: Node3D = null
+    var best_distance := 2.8
+    for person: Node3D in pedestrians:
+        var offset: Vector3 = person.global_position - from_position
+        offset.y = 0.0
+        var distance := offset.length()
+        if distance < best_distance and distance > 0.01 and forward.dot(offset.normalized()) > 0.25:
+            best_distance = distance
+            nearest = person
+    if nearest != null:
+        nearest.position += forward * 1.15
+        nearest.rotation.y = atan2(-forward.x, -forward.z)
 
 func _populate_streets(half: float) -> void:
     # Pedestrians use the sidewalk strips beside the roads, not random building plots.
