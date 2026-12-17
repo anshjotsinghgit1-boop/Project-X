@@ -1,7 +1,7 @@
 extends Node3D
 ## Lightweight procedural city with streets, sidewalks, detailed facades, people and parked cars.
 
-@export var city_blocks: int = 9
+@export var city_blocks: int = 13
 @export var block_size: float = 42.0
 @export var road_width: float = 12.0
 @export var seed_value: int = 2026
@@ -126,14 +126,14 @@ func _make_block(center: Vector3) -> void:
     if center.distance_to(Vector3(126, 0, -126)) < 1.0:
         _city_park(center)
         return
-    if rng.randf() < 0.30:
+    if rng.randf() < 0.22:
         _house_block(center)
         return
     var count := rng.randi_range(1, 2)
     for n in range(count):
-        var width := rng.randf_range(10.0, 17.0)
-        var depth := rng.randf_range(10.0, 17.0)
-        var height := rng.randf_range(10.0, 34.0)
+        var width := rng.randf_range(12.0, 18.0)
+        var depth := rng.randf_range(12.0, 18.0)
+        var height := rng.randf_range(12.0, 42.0)
         var offset := Vector3(rng.randf_range(-7, 7), height * 0.5, rng.randf_range(-7, 7))
         var building_pos := center + offset
         var mat: StandardMaterial3D = building_materials[rng.randi_range(0, building_materials.size() - 1)]
@@ -155,8 +155,10 @@ func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
         for col in range(columns):
             var x: float = -width * 0.5 + (col + 0.5) * width / float(columns)
             _add_box("FacadeWindow", Vector3(1.15, 1.35, 0.08), pos + Vector3(x, y, -depth * 0.505), window_material, false)
+            _add_box("RearFacadeWindow", Vector3(1.15, 1.35, 0.08), pos + Vector3(x, y, depth * 0.505), window_material, false)
             _add_box("WindowSill", Vector3(1.3, 0.10, 0.14), pos + Vector3(x, y - 0.76, -depth * 0.51), trim_material, false)
             _add_box("SideWindow", Vector3(0.08, 1.25, 1.0), pos + Vector3(width * 0.505, y, x * depth / width), window_material, false)
+            _add_box("OppositeSideWindow", Vector3(0.08, 1.25, 1.0), pos + Vector3(-width * 0.505, y, x * depth / width), window_material, false)
             if floor_i % 2 == 0:
                 _add_box("BalconySlab", Vector3(1.55, 0.12, 0.72), pos + Vector3(x, y - 0.92, -depth * 0.54), trim_material, false)
                 _add_box("BalconyRail", Vector3(1.55, 0.48, 0.08), pos + Vector3(x, y - 0.68, -depth * 0.79), _material(Color(0.18, 0.20, 0.21)), false)
@@ -252,8 +254,8 @@ func _sports_ground(center: Vector3) -> void:
 func _add_street_props(half: float) -> void:
     var tree_mat := _material(Color(0.12, 0.34, 0.17))
     var trunk_mat := _material(Color(0.28, 0.18, 0.10))
-    for i in range(10):
-        var x := -half + 12.0 + float(i) * (city_blocks * block_size - 24.0) / 9.0
+    for i in range(20):
+        var x := -half + 12.0 + float(i) * (city_blocks * block_size - 24.0) / 19.0
         var z := -half + road_width * 0.5 + 4.2
         _add_box("StreetTreeTrunk", Vector3(0.42, 2.4, 0.42), Vector3(x, 1.2, z), trunk_mat, false)
         var crown := MeshInstance3D.new()
@@ -294,7 +296,7 @@ func react_to_punch(from_position: Vector3, forward: Vector3) -> void:
 
 func _populate_streets(half: float) -> void:
     # Pedestrians use the sidewalk strips beside the roads, not random building plots.
-    for i in range(32):
+    for i in range(70):
         var lane_index: int = rng.randi_range(0, city_blocks)
         var lane: float = -half + lane_index * block_size
         var along: float = rng.randf_range(-half, half)
@@ -310,13 +312,18 @@ func _populate_streets(half: float) -> void:
             direction = Vector3.FORWARD if rng.randf() > 0.5 else Vector3.BACK
         _person(pos, direction)
 
-    # Traffic follows the grid in straight lanes and wraps around the city edge.
-    for i in range(6):
-        var lane: float = -half + i * block_size
-        var x_pos: float = rng.randf_range(-half, half)
-        _car(Vector3(x_pos, 0.0, lane - road_width * 0.25), Vector3.RIGHT, -PI * 0.5)
-        var z_pos: float = rng.randf_range(-half, half)
-        _car(Vector3(lane + road_width * 0.25, 0.0, z_pos), Vector3.FORWARD, 0.0)
+    # Four traffic streams use opposite lanes on the city grid.
+    for i in range(12):
+        var lane_index: int = rng.randi_range(0, city_blocks)
+        var lane: float = -half + lane_index * block_size
+        var x_pos_a: float = rng.randf_range(-half, half)
+        var x_pos_b: float = rng.randf_range(-half, half)
+        var z_pos_a: float = rng.randf_range(-half, half)
+        var z_pos_b: float = rng.randf_range(-half, half)
+        _car(Vector3(x_pos_a, 0.0, lane - 2.2), Vector3.RIGHT, -PI * 0.5)
+        _car(Vector3(x_pos_b, 0.0, lane + 2.2), Vector3.LEFT, PI * 0.5)
+        _car(Vector3(lane - 2.2, 0.0, z_pos_a), Vector3.BACK, PI)
+        _car(Vector3(lane + 2.2, 0.0, z_pos_b), Vector3.FORWARD, 0.0)
 
 func _person(pos: Vector3, direction: Vector3) -> void:
     var person := Node3D.new()
@@ -387,7 +394,7 @@ func _car(pos: Vector3, direction: Vector3, yaw: float) -> void:
     car.position = pos
     car.rotation.y = yaw
     car.set_meta("drive_direction", direction)
-    car.set_meta("drive_speed", rng.randf_range(3.0, 5.2))
+    car.set_meta("drive_speed", rng.randf_range(7.0, 11.5))
     add_child(car)
     traffic_cars.append(car)
     var paint_colors: Array[Color] = [Color(0.65, 0.12, 0.10), Color(0.12, 0.25, 0.58), Color(0.72, 0.70, 0.62), Color(0.12, 0.13, 0.15), Color(0.15, 0.42, 0.28)]
