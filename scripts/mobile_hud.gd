@@ -154,8 +154,8 @@ func _process(delta: float) -> void:
     if player != null:
         var health_amount := clampf(float(player.get("health")) / 100.0, 0.0, 1.0)
         var power_amount := clampf(float(player.get("power")) / 100.0, 0.0, 1.0)
-        health_fill.size.x = 190.0 * health_amount
-        power_fill.size.x = 190.0 * power_amount
+        health_fill.size = Vector2(190.0 * health_amount, 14.0)
+        power_fill.size = Vector2(190.0 * power_amount, 14.0)
         health_value_label.text = "HEALTH %d" % int(health_amount * 100.0)
         power_value_label.text = "POWER %d%%" % int(power_amount * 100.0)
     if diagnostic_label == null:
