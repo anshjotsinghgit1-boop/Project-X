@@ -50,7 +50,7 @@ fov = 70.0
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.9, -0.6, 0)
-shadow_enabled = true
+shadow_enabled = false
 light_energy = 0.92
 shadow_opacity = 0.58
 
