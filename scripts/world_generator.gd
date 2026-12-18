@@ -1,7 +1,7 @@
 extends Node3D
 ## Lightweight procedural city with streets, sidewalks, detailed facades, people and parked cars.
 
-@export var city_blocks: int = 9
+@export var city_blocks: int = 15
 @export var block_size: float = 42.0
 @export var road_width: float = 12.0
 @export var seed_value: int = 2026
@@ -16,6 +16,13 @@ var pedestrians: Array[Node3D] = []
 var traffic_cars: Array[Node3D] = []
 var city_half_extent: float = 0.0
 var vehicle_contact_timer: float = 0.0
+# Stream block geometry around the player instead of keeping every building resident.
+var active_chunk_root: Node3D
+var loaded_chunks: Dictionary = {}
+var streaming_timer: float = 0.0
+var streaming_busy: bool = false
+const CHUNK_LOAD_RADIUS: int = 2
+const CHUNK_UNLOAD_RADIUS: int = 3
 
 func _ready() -> void:
     rng.seed = seed_value
@@ -30,6 +37,10 @@ func _process(delta: float) -> void:
         vehicle_contact_timer = 0.2
     var limit: float = city_half_extent + road_width + 7.0
     var player := get_node_or_null("../Player") as CharacterBody3D
+    streaming_timer -= delta
+    if player != null and streaming_timer <= 0.0 and not streaming_busy:
+        streaming_timer = 0.75
+        _stream_city_chunks()
     for person: Node3D in pedestrians:
         if not is_instance_valid(person):
             continue
@@ -161,7 +172,7 @@ func _build_city() -> void:
             _add_box("RoadEdgeLine_NS", Vector3(0.13, 0.025, span + road_width), Vector3(p + side * 5.25, 0.115, 0), white_paint, false)
 
         # Broken double-yellow centre markings, with realistic gaps.
-        for j in range(city_blocks * 2):
+        for j in range(0, city_blocks * 2, 2):
             var dash_x := -half + (float(j) + 0.5) * block_size * 0.5
             var dash_z := dash_x
             _add_box("DoubleYellow_EW_A", Vector3(5.2, 0.028, 0.09), Vector3(dash_x, 0.115, p - 0.12), yellow_paint, false)
@@ -180,10 +191,9 @@ func _build_city() -> void:
 
     _junction_details(half)
 
-    for x in range(city_blocks):
-        for z in range(city_blocks):
-            var center := Vector3(-half + (x + 0.5) * block_size, 0, -half + (z + 0.5) * block_size)
-            _make_block(center)
+    # Buildings are generated in nearby chunks over multiple frames.
+    # Roads remain a lightweight continuous grid so there are no loading screens.
+    _stream_city_chunks()
     _populate_streets(half)
     _car(Vector3(-21, 0.0, -25.0), Vector3.ZERO, 0.0)
     traffic_cars.back().set_meta("drive_speed", 0.0)
@@ -250,7 +260,56 @@ func _street_sign(pos: Vector3, sign_mat: Material) -> void:
     sign.pixel_size = 0.009
     sign.position = pos + Vector3(0.62, 2.28, -0.08)
     sign.modulate = Color.WHITE
-    add_child(sign)
+    _attach_node(sign)
+
+func _stream_city_chunks() -> void:
+    if streaming_busy:
+        return
+    var player := get_node_or_null("../Player") as Node3D
+    if player == null:
+        return
+    streaming_busy = true
+    var half := city_blocks * block_size * 0.5
+    var center_x := clampi(int(floor((player.global_position.x + half) / block_size)), 0, city_blocks - 1)
+    var center_z := clampi(int(floor((player.global_position.z + half) / block_size)), 0, city_blocks - 1)
+
+    # Keep a wider unload radius than load radius to prevent boundary pop-in.
+    for key in loaded_chunks.keys():
+        var chunk_key: Vector2i = key
+        if maxi(absi(chunk_key.x - center_x), absi(chunk_key.y - center_z)) > CHUNK_UNLOAD_RADIUS:
+            var old_chunk: Node3D = loaded_chunks[chunk_key]
+            if is_instance_valid(old_chunk):
+                old_chunk.queue_free()
+            loaded_chunks.erase(chunk_key)
+
+    # Build closest blocks first, yielding after every block to avoid a frame spike.
+    for ring in range(CHUNK_LOAD_RADIUS + 1):
+        for x in range(maxi(0, center_x - ring), mini(city_blocks, center_x + ring + 1)):
+            for z in range(maxi(0, center_z - ring), mini(city_blocks, center_z + ring + 1)):
+                if maxi(absi(x - center_x), absi(z - center_z)) != ring:
+                    continue
+                var key := Vector2i(x, z)
+                if loaded_chunks.has(key):
+                    continue
+                var chunk := Node3D.new()
+                chunk.name = "CityChunk_%d_%d" % [x, z]
+                add_child(chunk)
+                active_chunk_root = chunk
+                # Stable per-block randomness means unloading and reloading never changes the city.
+                rng.seed = int(seed_value) + x * 73856093 + z * 19349663
+                var block_center := Vector3(-half + (float(x) + 0.5) * block_size, 0.0, -half + (float(z) + 0.5) * block_size)
+                _make_block(block_center)
+                active_chunk_root = null
+                loaded_chunks[key] = chunk
+                await get_tree().process_frame
+    active_chunk_root = null
+    streaming_busy = false
+
+func _attach_node(node: Node) -> void:
+    if active_chunk_root != null:
+        active_chunk_root.add_child(node)
+    else:
+        add_child(node)
 
 func _make_block(center: Vector3) -> void:
     if center.distance_to(Vector3(-84, 0, -84)) < 1.0:
@@ -334,7 +393,7 @@ func _city_park(center: Vector3) -> void:
             crown.mesh = sphere
             crown.position = center + Vector3(x, 3.1, z)
             crown.material_override = grass
-            add_child(crown)
+            _attach_node(crown)
     _add_box("ParkBenchSeat", Vector3(2.2, 0.16, 0.55), center + Vector3(5.0, 0.65, 0), _material(Color(0.30, 0.18, 0.09)), false)
     _add_box("ParkBenchBack", Vector3(2.2, 0.75, 0.12), center + Vector3(5.0, 1.0, 0.2), _material(Color(0.30, 0.18, 0.09)), false)
     var sign := Label3D.new()
@@ -343,7 +402,7 @@ func _city_park(center: Vector3) -> void:
     sign.pixel_size = 0.012
     sign.position = center + Vector3(0, 2.8, -12.0)
     sign.modulate = Color.WHITE
-    add_child(sign)
+    _attach_node(sign)
 
 func _crosswalk(center: Vector3) -> void:
     var paint := _material(Color(0.94, 0.94, 0.89), 0.72)
@@ -365,7 +424,7 @@ func _landmark(center: Vector3, sign_text: String, accent: Color) -> void:
     sign.position = center + Vector3(0, 5.62, -6.95)
     sign.modulate = Color.WHITE
     sign.outline_size = 8
-    add_child(sign)
+    _attach_node(sign)
     for side in [-1.0, 1.0]:
         _add_box("ShopPillar", Vector3(0.55, 4.0, 0.55), center + Vector3(side * 7.2, 2.0, -6.6), trim_material, false)
     _add_box("ShopAwning", Vector3(17.5, 0.28, 1.7), center + Vector3(0, 4.0, -7.3), _material(accent), false)
@@ -387,7 +446,7 @@ func _sports_ground(center: Vector3) -> void:
     sign.pixel_size = 0.012
     sign.position = center + Vector3(0, 2.65, -10.2)
     sign.modulate = Color.WHITE
-    add_child(sign)
+    _attach_node(sign)
 
 func _add_street_props(half: float) -> void:
     var tree_mat := _material(Color(0.12, 0.34, 0.17))
@@ -615,7 +674,7 @@ func _add_box(label: String, size: Vector3, pos: Vector3, mat: Material, collisi
     instance.mesh = mesh
     instance.position = pos
     instance.material_override = mat
-    add_child(instance)
+    _attach_node(instance)
     if collision:
         var body := StaticBody3D.new()
         body.name = label + "_Body"
@@ -625,4 +684,4 @@ func _add_box(label: String, size: Vector3, pos: Vector3, mat: Material, collisi
         shape.size = size
         shape_node.shape = shape
         body.add_child(shape_node)
-        add_child(body)
+        _attach_node(body)
