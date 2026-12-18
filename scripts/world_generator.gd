@@ -338,13 +338,76 @@ func _make_block(center: Vector3) -> void:
         var offset := Vector3(rng.randf_range(-7, 7), height * 0.5, rng.randf_range(-7, 7))
         var building_pos := center + offset
         var mat: StandardMaterial3D = building_materials[rng.randi_range(0, building_materials.size() - 1)]
-        _add_box("Building", Vector3(width, height, depth), building_pos, mat, true)
-        _add_box("RoofRim", Vector3(width + 0.5, 0.35, depth + 0.5), building_pos + Vector3(0, height * 0.5, 0), trim_material, false)
-        _facade(building_pos, width, height, depth)
-        if height > 15.0:
-            _add_box("RooftopWaterTank", Vector3(2.4, 1.8, 2.4), building_pos + Vector3(width * 0.22, height * 0.5 + 1.0, depth * 0.18), _material(Color(0.16, 0.22, 0.25)), false)
-        _add_box("Shopfront", Vector3(width * 0.55, 2.6, 0.12), building_pos + Vector3(0, -height * 0.5 + 1.45, -depth * 0.505), window_material, false)
-        _add_box("Awning", Vector3(width * 0.72, 0.22, 1.1), building_pos + Vector3(0, -height * 0.5 + 3.1, -depth * 0.58), _material(Color(0.55, 0.18, 0.12)), false)
+        _add_glb_building(building_pos, Vector3(width, height, depth))
+
+func _add_glb_building(pos: Vector3, target_size: Vector3) -> void:
+    var packed := load("res://assets/buildings/abandoned-apartment-building.glb") as PackedScene
+    if packed == null:
+        push_warning("Building GLB could not be loaded; using procedural fallback.")
+        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
+        return
+    var model := packed.instantiate() as Node3D
+    if model == null:
+        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
+        return
+
+    model.name = "AbandonedApartmentBuilding"
+    model.position = Vector3.ZERO
+    _attach_node(model)
+
+    # Measure all imported mesh bounds in model-local space, then fit the asset
+    # to the procedural plot dimensions so different source scales still work.
+    var bounds := _get_model_bounds(model, model)
+    if bounds.size.x <= 0.001 or bounds.size.y <= 0.001 or bounds.size.z <= 0.001:
+        model.queue_free()
+        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
+        return
+
+    model.scale = Vector3(
+        target_size.x / bounds.size.x,
+        target_size.y / bounds.size.y,
+        target_size.z / bounds.size.z
+    )
+    model.position = pos - Vector3(bounds.position.x * model.scale.x, bounds.position.y * model.scale.y, bounds.position.z * model.scale.z)
+    var body := StaticBody3D.new()
+    body.name = "BuildingCollision"
+    body.position = pos + Vector3(0.0, target_size.y * 0.5, 0.0)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = target_size
+    collision.shape = shape
+    body.add_child(collision)
+    _attach_node(body)
+
+func _get_model_bounds(root: Node3D, current: Node) -> AABB:
+    var result := AABB()
+    var has_bounds := false
+    if current is MeshInstance3D and (current as MeshInstance3D).mesh != null:
+        var mesh_instance := current as MeshInstance3D
+        var mesh_bounds := mesh_instance.get_aabb()
+        for ix in range(2):
+            for iy in range(2):
+                for iz in range(2):
+                    var corner := mesh_bounds.position + Vector3(
+                        mesh_bounds.size.x * float(ix),
+                        mesh_bounds.size.y * float(iy),
+                        mesh_bounds.size.z * float(iz)
+                    )
+                    var local_corner := root.to_local(mesh_instance.to_global(corner))
+                    if not has_bounds:
+                        result = AABB(local_corner, Vector3.ZERO)
+                        has_bounds = true
+                    else:
+                        result = result.expand(local_corner)
+    for child in current.get_children():
+        var child_bounds := _get_model_bounds(root, child)
+        if child_bounds.size != Vector3.ZERO:
+            if not has_bounds:
+                result = child_bounds
+                has_bounds = true
+            else:
+                result = result.merge(child_bounds)
+    return result
 
 func _facade(pos: Vector3, width: float, height: float, depth: float) -> void:
     var floors: int = maxi(1, int(height / 3.2))
