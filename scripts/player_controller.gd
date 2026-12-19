@@ -9,7 +9,7 @@ extends CharacterBody3D
 @export var ground_acceleration := 18.0
 @export var ground_deceleration := 22.0
 @export var turn_rate := 16.0
-@export var model_forward_yaw_offset := PI
+@export var model_forward_yaw_offset := 0.0
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.08
@@ -19,6 +19,8 @@ var character_root: Node3D
 var character_animation_player: AnimationPlayer
 var walk_animation_name := ""
 var idle_animation_name := ""
+var run_animation_name := ""
+var punch_animation_name := ""
 var debug_input_vector := Vector2.ZERO
 var animation_clock := 0.0
 var left_arm_pivot: Node3D
@@ -162,8 +164,10 @@ func request_enter_exit_vehicle() -> void:
 func request_punch() -> void:
     if current_vehicle != null or punch_cooldown > 0.0:
         return
-    punch_timer = 0.24
+    punch_timer = 0.32
     punch_cooldown = 0.55
+    if character_animation_player != null and punch_animation_name != "":
+        character_animation_player.play(punch_animation_name, 0.04)
     if city_world != null and city_world.has_method("react_to_punch"):
         var forward := Vector3(sin(rotation.y), 0.0, -cos(rotation.y))
         if city_world.react_to_punch(global_position, forward):
@@ -196,9 +200,9 @@ func _build_character() -> void:
     character_root.position = Vector3(0.0, -0.9, 0.0)
     add_child(character_root)
 
-    var character_scene := load("res://assets/characters/71093_walk_test.glb") as PackedScene
+    var character_scene := load("res://assets/characters/mumbai_player.glb") as PackedScene
     if character_scene == null:
-        push_error("Could not load custom character: res://assets/characters/71093.glb")
+        push_error("Could not load generated player: res://assets/characters/mumbai_player.glb")
         return
 
     var imported_character := character_scene.instantiate() as Node3D
@@ -237,6 +241,10 @@ func _build_character() -> void:
             clip.loop_mode = Animation.LOOP_LINEAR
         if normalized_name.contains("walk"):
             walk_animation_name = animation_name
+        elif normalized_name.contains("run"):
+            run_animation_name = animation_name
+        elif normalized_name.contains("punch"):
+            punch_animation_name = animation_name
         elif normalized_name.contains("idle"):
             idle_animation_name = animation_name
 
@@ -297,8 +305,18 @@ func _animate_character(_delta: float, horizontal_speed: float, sprinting: bool)
     if character_animation_player == null:
         return
 
+    if punch_timer > 0.0 and punch_animation_name != "":
+        if character_animation_player.current_animation != punch_animation_name:
+            character_animation_player.play(punch_animation_name, 0.04)
+        character_animation_player.speed_scale = 1.0
+        return
+
     var moving := horizontal_speed > 0.05
-    var target_animation := walk_animation_name if moving else idle_animation_name
+    var target_animation := ""
+    if moving:
+        target_animation = run_animation_name if sprinting and run_animation_name != "" else walk_animation_name
+    else:
+        target_animation = idle_animation_name
     if target_animation == "" and not moving and walk_animation_name != "":
         target_animation = walk_animation_name
         if character_animation_player.current_animation != target_animation:
