@@ -52,7 +52,7 @@ def local_xy(x, y, origin_x, origin_y):
 
 
 
-def add_box_on_edge(scene, a, b, y, width, height, depth, color, offset=0.0):
+def add_box_on_edge(scene, a, b, y, width, height, depth, color, offset=0.0, along=0.5):
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
     direction = b - a
@@ -61,7 +61,7 @@ def add_box_on_edge(scene, a, b, y, width, height, depth, color, offset=0.0):
         return
     tangent = direction / length
     normal = np.array([-tangent[1], tangent[0]])
-    centre = (a + b) * 0.5 + normal * offset
+    centre = a + (b - a) * along + normal * offset
     mesh = trimesh.creation.box(extents=[min(width, length * 0.78), height, depth])
     matrix = np.eye(4)
     matrix[:3, 0] = [tangent[0], 0.0, tangent[1]]
@@ -117,9 +117,8 @@ def add_detailed_building(scene, building, index):
             for window in range(count):
                 t = (window+0.5)/count
                 centre = [point[0]+(nxt[0]-point[0])*t,point[1]+(nxt[1]-point[1])*t]
-                add_box_on_edge(scene,centre,[centre[0]+(nxt[0]-point[0])*0.01,
-                    centre[1]+(nxt[1]-point[1])*0.01],y,min(1.25,edge_len/count*0.58),
-                    1.05,0.10,[35,65,78,255],0.045)
+                add_box_on_edge(scene,point,nxt,y,min(1.25,edge_len/count*0.58),
+                    1.05,0.10,[35,65,78,255],0.045,t)
             if floor > 0 and floor % 2 == 0 and edge_len > 7:
                 add_box_on_edge(scene,point,nxt,y-0.48,edge_len*0.88,0.12,0.32,
                     [205,197,180,255],0.10)
@@ -261,7 +260,8 @@ def main():
         for index, building in enumerate(data["buildings"]):
             add_detailed_building(scene, building, index)
         if len(scene.geometry):
-            scene.export(chunks_dir / f"{key}.glb", file_type="glb")
+            merged = trimesh.util.concatenate(tuple(scene.geometry.values()))
+            merged.export(chunks_dir / f"{key}.glb", file_type="glb")
     print(f"Generated {building_count} buildings, {len(road_map)} road segments and {len(chunks)} chunks in {out}")
 
 
