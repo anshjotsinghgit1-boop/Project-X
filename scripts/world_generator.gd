@@ -237,50 +237,78 @@ func _make_road_material() -> StandardMaterial3D:
     return material
 
 func _add_road_surface_details(half: float) -> void:
-    var white := _material(Color(0.82, 0.83, 0.80), 0.86)
-    var concrete_joint := _material(Color(0.43, 0.43, 0.40), 0.98)
-    var drain_mat := _material(Color(0.075, 0.085, 0.09), 0.92, 0.35)
-    var metal := _material(Color(0.22, 0.24, 0.25), 0.55, 0.72)
-    var span := city_blocks * block_size
-    # Broken lane separators, kept clear of junctions and the double-yellow centre.
+    # Batch all small road details into one mesh instead of spawning thousands
+    # of individual nodes on Android.
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var white := Color(0.82, 0.83, 0.80)
+    var joint := Color(0.43, 0.43, 0.40)
+    var drain := Color(0.075, 0.085, 0.09)
+    var metal := Color(0.22, 0.24, 0.25)
     for road_index in range(city_blocks + 1):
         var p := -half + float(road_index) * block_size
         for segment in range(city_blocks * 2):
             var along := -half + float(segment) * block_size * 0.5 + block_size * 0.25
             if fposmod(absf(along - p), block_size) < 8.0:
                 continue
-            _add_box("LaneDash_EW", Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p - 2.85), white, false)
-            _add_box("LaneDash_EW", Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p + 2.85), white, false)
-            _add_box("LaneDash_NS", Vector3(0.10, 0.022, 3.2), Vector3(p - 2.85, 0.12, along), white, false)
-            _add_box("LaneDash_NS", Vector3(0.10, 0.022, 3.2), Vector3(p + 2.85, 0.12, along), white, false)
-        # Pavement expansion joints: short, regular seams make the sidewalks read as slabs.
+            _append_detail_box(surface, Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p - 2.85), white)
+            _append_detail_box(surface, Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p + 2.85), white)
+            _append_detail_box(surface, Vector3(0.10, 0.022, 3.2), Vector3(p - 2.85, 0.12, along), white)
+            _append_detail_box(surface, Vector3(0.10, 0.022, 3.2), Vector3(p + 2.85, 0.12, along), white)
         for segment in range(city_blocks * 2):
             var along := -half + float(segment) * block_size * 0.5 + block_size * 0.25
             for side in [-1.0, 1.0]:
-                var sidewalk_z := p + side * (road_width * 0.5 + 1.1)
-                var sidewalk_x := p + side * (road_width * 0.5 + 1.1)
-                _add_box("PavementJoint_EW", Vector3(0.035, 0.012, 2.0), Vector3(along, 0.255, sidewalk_z), concrete_joint, false)
-                _add_box("PavementJoint_NS", Vector3(2.0, 0.012, 0.035), Vector3(sidewalk_x, 0.255, along), concrete_joint, false)
-        # Drain covers at regular intervals along each kerb.
+                var edge := p + side * (road_width * 0.5 + 1.1)
+                _append_detail_box(surface, Vector3(0.035, 0.012, 2.0), Vector3(along, 0.255, edge), joint)
+                _append_detail_box(surface, Vector3(2.0, 0.012, 0.035), Vector3(edge, 0.255, along), joint)
         for segment in range(city_blocks):
             var along := -half + float(segment) * block_size + block_size * 0.5
             for side in [-1.0, 1.0]:
-                var drain_z := p + side * (road_width * 0.5 - 0.22)
-                var drain_x := p + side * (road_width * 0.5 - 0.22)
-                _add_box("StormDrain_EW", Vector3(1.05, 0.035, 0.28), Vector3(along, 0.145, drain_z), drain_mat, false)
-                _add_box("StormDrain_NS", Vector3(0.28, 0.035, 1.05), Vector3(drain_x, 0.15, along), drain_mat, false)
+                var edge := p + side * (road_width * 0.5 - 0.22)
+                _append_detail_box(surface, Vector3(1.05, 0.035, 0.28), Vector3(along, 0.145, edge), drain)
+                _append_detail_box(surface, Vector3(0.28, 0.035, 1.05), Vector3(edge, 0.15, along), drain)
                 for slot in range(5):
-                    var slot_offset := (float(slot) - 2.0) * 0.16
-                    _add_box("DrainSlot_EW", Vector3(0.035, 0.012, 0.22), Vector3(along + slot_offset, 0.17, drain_z), metal, false)
-                    _add_box("DrainSlot_NS", Vector3(0.22, 0.012, 0.035), Vector3(drain_x, 0.175, along + slot_offset), metal, false)
-    # Manhole covers sit on the carriageway between intersections.
+                    var offset := (float(slot) - 2.0) * 0.16
+                    _append_detail_box(surface, Vector3(0.035, 0.012, 0.22), Vector3(along + offset, 0.17, edge), metal)
+                    _append_detail_box(surface, Vector3(0.22, 0.012, 0.035), Vector3(edge, 0.175, along + offset), metal)
     for ix in range(city_blocks):
         for iz in range(city_blocks):
             var centre := Vector3(-half + (float(ix) + 0.5) * block_size, 0.13, -half + (float(iz) + 0.5) * block_size)
-            _add_box("UtilityCover", Vector3(0.9, 0.035, 0.9), centre, metal, false)
-            for ring in range(4):
-                var inset := 0.12 + float(ring) * 0.12
-                _add_box("UtilityCoverGroove", Vector3(0.62 - ring * 0.10, 0.012, 0.025), centre + Vector3(0, 0.025, inset - 0.3), drain_mat, false)
+            _append_detail_box(surface, Vector3(0.9, 0.035, 0.9), centre, metal)
+            for groove in range(4):
+                var inset := 0.12 + float(groove) * 0.12
+                _append_detail_box(surface, Vector3(0.62 - float(groove) * 0.10, 0.012, 0.025), centre + Vector3(0, 0.025, inset - 0.3), drain)
+    surface.generate_normals()
+    var mesh := surface.commit()
+    var details := MeshInstance3D.new()
+    details.name = "BatchedRoadSurfaceDetails"
+    details.mesh = mesh
+    var detail_material := StandardMaterial3D.new()
+    detail_material.vertex_color_use_as_albedo = true
+    detail_material.roughness = 0.88
+    details.material_override = detail_material
+    add_child(details)
+
+func _append_detail_box(surface: SurfaceTool, size: Vector3, centre: Vector3, color: Color) -> void:
+    var half_size := size * 0.5
+    var corners := [
+        Vector3(-half_size.x, -half_size.y, -half_size.z),
+        Vector3(half_size.x, -half_size.y, -half_size.z),
+        Vector3(half_size.x, half_size.y, -half_size.z),
+        Vector3(-half_size.x, half_size.y, -half_size.z),
+        Vector3(-half_size.x, -half_size.y, half_size.z),
+        Vector3(half_size.x, -half_size.y, half_size.z),
+        Vector3(half_size.x, half_size.y, half_size.z),
+        Vector3(-half_size.x, half_size.y, half_size.z)
+    ]
+    var faces := [
+        [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
+        [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]
+    ]
+    for face in faces:
+        for index in [face[0], face[1], face[2], face[0], face[2], face[3]]:
+            surface.set_color(color)
+            surface.add_vertex(centre + corners[index])
 
 func _junction_details(half: float) -> void:
     var paint := _material(Color(0.94, 0.94, 0.88), 0.72)
