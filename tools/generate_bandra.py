@@ -126,7 +126,7 @@ def add_detailed_building(scene, building, index):
 
 
 OVERPASS_ENDPOINTS = [
-    "https://overpass.kumi.systems/api",
+    "https://overpass-api.de/api",
     "https://overpass.nchc.org.tw/api",
     "https://overpass-api.de/api",
 ]
@@ -134,6 +134,7 @@ OVERPASS_ENDPOINTS = [
 def overpass_with_retry(operation, description):
     """Run an OSMnx Overpass query with mirror failover and exponential backoff."""
     ox.settings.requests_timeout = 180
+    ox.settings.overpass_rate_limit = False
     last_error = None
     attempt = 0
     for endpoint in OVERPASS_ENDPOINTS:
@@ -143,9 +144,9 @@ def overpass_with_retry(operation, description):
             try:
                 print(f"{description}: attempt {attempt} via {endpoint}", flush=True)
                 return operation()
-            except (ox._errors.ResponseStatusCodeError, requests.RequestException, TimeoutError) as exc:
+            except Exception as exc:
                 last_error = exc
-                wait = min(8 * (2 ** (attempt - 1)), 64)
+                wait = min(6 * (2 ** (attempt - 1)), 30)
                 print(f"{description} failed via {endpoint}: {exc}. Retrying in {wait}s.", flush=True)
                 time.sleep(wait)
     raise RuntimeError(
