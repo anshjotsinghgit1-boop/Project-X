@@ -126,9 +126,13 @@ func _build_green_areas(parent: Node3D, areas: Array) -> void:
             continue
         var st := SurfaceTool.new()
         st.begin(Mesh.PRIMITIVE_TRIANGLES)
-        for index in indices:
-            var p := polygon[index]
-            st.add_vertex(Vector3(p.x, 0.025, p.y))
+        for tri in range(0, indices.size(), 3):
+            var p0 := polygon[indices[tri]]
+            var p1 := polygon[indices[tri + 2]]
+            var p2 := polygon[indices[tri + 1]]
+            st.add_vertex(Vector3(p0.x, 0.025, p0.y))
+            st.add_vertex(Vector3(p1.x, 0.025, p1.y))
+            st.add_vertex(Vector3(p2.x, 0.025, p2.y))
         st.generate_normals()
         var mesh := st.commit()
         var item := MeshInstance3D.new()
