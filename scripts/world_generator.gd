@@ -92,8 +92,14 @@ func _process(delta: float) -> void:
         else:
             var hit_cooldown := maxf(0.0, float(person.get_meta("car_hit_cooldown", 0.0)) - delta)
             person.set_meta("car_hit_cooldown", hit_cooldown)
-        var npc_anim := person.get_meta("walk_animation_player", null) as AnimationPlayer
-        var npc_skeleton := person.get_meta("walk_skeleton", null) as Skeleton3D
+        var npc_anim: AnimationPlayer = null
+        var anim_meta = person.get_meta("walk_animation_player", null)
+        if anim_meta is AnimationPlayer:
+            npc_anim = anim_meta
+        var npc_skeleton: Skeleton3D = null
+        var skeleton_meta = person.get_meta("walk_skeleton", null)
+        if skeleton_meta is Skeleton3D:
+            npc_skeleton = skeleton_meta
         if npc_anim != null:
             var npc_walk_name := str(person.get_meta("walk_animation_name", ""))
             if npc_walk_name != "" and npc_anim.current_animation != npc_walk_name:
