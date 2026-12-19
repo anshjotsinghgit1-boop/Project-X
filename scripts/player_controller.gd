@@ -9,6 +9,7 @@ extends CharacterBody3D
 @export var ground_acceleration := 18.0
 @export var ground_deceleration := 22.0
 @export var turn_rate := 16.0
+@export var model_forward_yaw_offset := PI
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var camera_pitch := -0.08
@@ -208,8 +209,15 @@ func _build_character() -> void:
     imported_character.name = "ImportedCharacter"
     # Adjust scale and offset after checking the model in-game.
     imported_character.scale = Vector3.ONE * 1.7
+    imported_character.rotation.y = model_forward_yaw_offset
     imported_character.position = Vector3.ZERO
     character_root.add_child(imported_character)
+
+    # Align the imported model's actual lowest mesh point with the capsule feet.
+    # This avoids relying on an assumed origin in third-party GLB files.
+    var model_bounds := _get_visual_bounds(imported_character, imported_character)
+    if model_bounds.size.y > 0.05:
+        imported_character.position.y = -model_bounds.position.y
 
     character_animation_player = _find_animation_player(imported_character)
     if character_animation_player == null:
@@ -236,6 +244,37 @@ func _build_character() -> void:
         character_animation_player.play(idle_animation_name)
     elif walk_animation_name != "":
         character_animation_player.play(walk_animation_name)
+
+func _get_visual_bounds(root: Node3D, current: Node) -> AABB:
+    var result := AABB()
+    var has_bounds := false
+    if current is MeshInstance3D:
+        var mesh_instance := current as MeshInstance3D
+        if mesh_instance.mesh != null:
+            var mesh_bounds := mesh_instance.get_aabb()
+            for ix in range(2):
+                for iy in range(2):
+                    for iz in range(2):
+                        var corner := mesh_bounds.position + Vector3(
+                            mesh_bounds.size.x * float(ix),
+                            mesh_bounds.size.y * float(iy),
+                            mesh_bounds.size.z * float(iz)
+                        )
+                        var local_corner := root.to_local(mesh_instance.to_global(corner))
+                        if not has_bounds:
+                            result = AABB(local_corner, Vector3.ZERO)
+                            has_bounds = true
+                        else:
+                            result = result.expand(local_corner)
+    for child in current.get_children():
+        var child_bounds := _get_visual_bounds(root, child)
+        if child_bounds.size != Vector3.ZERO:
+            if not has_bounds:
+                result = child_bounds
+                has_bounds = true
+            else:
+                result = result.merge(child_bounds)
+    return result
 
 func _find_animation_player(root: Node) -> AnimationPlayer:
     if root is AnimationPlayer:
