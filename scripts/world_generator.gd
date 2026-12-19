@@ -291,7 +291,7 @@ func _add_road_surface_details(half: float) -> void:
 
 func _append_detail_box(surface: SurfaceTool, size: Vector3, centre: Vector3, color: Color) -> void:
     var half_size := size * 0.5
-    var corners := [
+    var corners: Array[Vector3] = [
         Vector3(-half_size.x, -half_size.y, -half_size.z),
         Vector3(half_size.x, -half_size.y, -half_size.z),
         Vector3(half_size.x, half_size.y, -half_size.z),
@@ -301,14 +301,15 @@ func _append_detail_box(surface: SurfaceTool, size: Vector3, centre: Vector3, co
         Vector3(half_size.x, half_size.y, half_size.z),
         Vector3(-half_size.x, half_size.y, half_size.z)
     ]
-    var faces := [
+    var faces: Array = [
         [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
         [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]
     ]
-    for face in faces:
+    for face: Array in faces:
         for index in [face[0], face[1], face[2], face[0], face[2], face[3]]:
+            var corner: Vector3 = corners[int(index)]
             surface.set_color(color)
-            surface.add_vertex(centre + corners[index])
+            surface.add_vertex(centre + corner)
 
 func _junction_details(half: float) -> void:
     var paint := _material(Color(0.94, 0.94, 0.88), 0.72)
