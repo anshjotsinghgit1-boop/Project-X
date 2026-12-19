@@ -26,6 +26,12 @@ const CHUNK_LOAD_RADIUS: int = 2
 const CHUNK_UNLOAD_RADIUS: int = 3
 
 func _ready() -> void:
+    # Let the main scene, camera and HUD render before building the city.
+    # Building hundreds of procedural meshes in _ready() can leave mobile
+    # devices showing only the black Android launch surface.
+    await get_tree().process_frame
+    if not is_inside_tree():
+        return
     rng.seed = seed_value
     city_half_extent = city_blocks * block_size * 0.5
     _make_materials()
