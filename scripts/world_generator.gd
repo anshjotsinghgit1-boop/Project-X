@@ -391,7 +391,7 @@ func _add_building_collision(root: Node3D, current: Node) -> void:
                     collision.shape = shape
                     body.add_child(collision)
                     root.add_child(body)
-                    body.transform = root.to_local(mesh_instance.global_transform)
+                    body.global_transform = mesh_instance.global_transform
                 mesh_instance.visible = false
         _add_building_collision(root, child)
 func _get_model_bounds(root: Node3D, current: Node) -> AABB:
