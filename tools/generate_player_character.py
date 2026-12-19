@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a rigged, stylized Mumbai street character with game-ready actions.
+"""Generate a proportioned, PBR Mumbai street character for mobile gameplay.
 
 Run with Blender:
   blender --background --python tools/generate_player_character.py
@@ -18,6 +18,18 @@ def mat(name, color, rough=0.72, metallic=0.0):
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metallic
+    # Subtle procedural surface variation breaks the plastic/toy appearance.
+    nodes = m.node_tree.nodes
+    links = m.node_tree.links
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 42.0
+    noise.inputs["Detail"].default_value = 2.0
+    noise.inputs["Roughness"].default_value = 0.72
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.018
+    links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
 def main():
@@ -28,16 +40,16 @@ def main():
             if block.users == 0:
                 data.remove(block)
 
-    skin = mat("Warm medium skin", (0.48, 0.27, 0.17))
-    jacket = mat("Deep navy street jacket", (0.035, 0.075, 0.12))
-    jacket_trim = mat("Jacket piping", (0.18, 0.28, 0.34))
-    shirt = mat("Muted rust shirt", (0.42, 0.13, 0.075))
-    trousers = mat("Charcoal trousers", (0.075, 0.085, 0.10))
-    shoe = mat("Off-white sneakers", (0.78, 0.76, 0.68))
-    sole = mat("Rubber soles", (0.12, 0.13, 0.14))
+    skin = mat("Natural warm brown skin", (0.34, 0.17, 0.105), 0.58)
+    jacket = mat("Worn charcoal cotton jacket", (0.045, 0.055, 0.065), 0.91)
+    jacket_trim = mat("Dark jacket seams", (0.10, 0.11, 0.12), 0.88)
+    shirt = mat("Muted cotton shirt", (0.22, 0.075, 0.045), 0.94)
+    trousers = mat("Charcoal woven trousers", (0.045, 0.048, 0.052), 0.96)
+    shoe = mat("Dusty grey sneakers", (0.32, 0.31, 0.29), 0.86)
+    sole = mat("Dark rubber soles", (0.035, 0.038, 0.04), 0.98)
     hair = mat("Dark hair", (0.025, 0.018, 0.014))
     eye = mat("Eyes", (0.018, 0.014, 0.012))
-    accent = mat("Warm orange detail", (0.82, 0.25, 0.07), 0.48)
+    accent = mat("Subtle fabric detail", (0.16, 0.075, 0.045), 0.92)
 
     # Build a compact humanoid armature. Front faces Blender -Y.
     arm_data = bpy.data.armatures.new("MumbaiPlayerRig")
@@ -83,7 +95,7 @@ def main():
         obj.matrix_world = obj.matrix_world.copy()
 
     def uv(name, loc, scale, material, bone):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=loc)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=24, location=loc)
         o = bpy.context.object
         o.name = name
         o.scale = scale
@@ -103,7 +115,7 @@ def main():
         o.data.materials.append(material)
         mod = o.modifiers.new("Soft manufactured edges", "BEVEL")
         mod.width = bevel
-        mod.segments = 3
+        mod.segments = 5
         o.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
         parent_to_bone(o, bone)
         return o
@@ -111,7 +123,7 @@ def main():
     def limb(name, a, b, radius, material, bone):
         mid = (Vector(a) + Vector(b)) * 0.5
         direction = Vector(b) - Vector(a)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius, depth=direction.length, location=mid)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=radius, depth=direction.length, location=mid)
         o = bpy.context.object
         o.name = name
         o.rotation_mode = "QUATERNION"
@@ -123,17 +135,20 @@ def main():
         return o
 
     # Torso layers and hood give a recognizable streetwear silhouette.
-    bevel_box("Jacket torso", (0,0,1.38), (0.54,0.31,0.58), jacket, "Chest", 0.12)
-    bevel_box("Front shirt", (0,-0.164,1.37), (0.25,0.025,0.42), shirt, "Chest", 0.035)
+    bevel_box("Jacket torso", (0,0,1.35), (0.48,0.27,0.54), jacket, "Chest", 0.10)
+    bevel_box("Front shirt", (0,-0.142,1.35), (0.21,0.018,0.37), shirt, "Chest", 0.025)
     bevel_box("Jacket hem", (0,-0.01,1.10), (0.57,0.33,0.10), jacket_trim, "Spine", 0.035)
-    uv("Hood", (0,0.12,1.60), (0.25,0.19,0.23), jacket, "Chest")
+    uv("Collar", (0,0.105,1.58), (0.20,0.15,0.10), jacket, "Chest")
     bevel_box("Belt", (0,-0.005,1.00), (0.42,0.30,0.075), jacket_trim, "Hips", 0.025)
-    uv("Head", (0,-0.01,1.79), (0.155,0.145,0.205), skin, "Head")
-    uv("Hair cap", (0,0.005,1.91), (0.16,0.15,0.105), hair, "Head")
-    uv("Hair front", (0,-0.125,1.91), (0.13,0.035,0.065), hair, "Head")
+    uv("Head", (0,-0.01,1.77), (0.125,0.125,0.17), skin, "Head")
+    uv("Hair cap", (0,0.005,1.86), (0.13,0.13,0.075), hair, "Head")
+    uv("Hair front", (0,-0.115,1.86), (0.105,0.025,0.045), hair, "Head")
     for x in (-0.062,0.062):
-        uv("Eye", (x,-0.149,1.82), (0.018,0.012,0.023), eye, "Head")
-    uv("Nose", (0,-0.158,1.775), (0.025,0.025,0.04), skin, "Head")
+        uv("Eye", (x,-0.132,1.79), (0.010,0.008,0.014), eye, "Head")
+    uv("Nose", (0,-0.137,1.765), (0.014,0.018,0.025), skin, "Head")
+
+    # A short neck joins the head naturally to the shoulders.
+    limb("Neck", (0,0,1.48), (0,0,1.68), 0.075, skin, "Neck")
 
     # Arms: jacket sleeves, cuffs, hands.
     for side, sign in (("Left",-1),("Right",1)):
@@ -158,6 +173,12 @@ def main():
         bevel_box(side+" sneaker", (sign*0.14,-0.11,0.105), (0.19,0.34,0.15), shoe, side+"Foot", 0.055)
         bevel_box(side+" sneaker sole", (sign*0.14,-0.11,0.045), (0.195,0.35,0.045), sole, side+"Foot", 0.018)
         bevel_box(side+" sneaker detail", (sign*0.14,-0.285,0.12), (0.12,0.018,0.045), accent, side+"Foot", 0.01)
+
+    # Smooth shading on every generated surface avoids the low-poly toy look.
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = True
 
     # Convert bone-parented rigid parts into proper one-bone skinned meshes.
     # This makes Blender's armature actions export as real glTF skin animations.
