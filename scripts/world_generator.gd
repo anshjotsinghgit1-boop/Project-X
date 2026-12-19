@@ -93,13 +93,17 @@ func _process(delta: float) -> void:
             var hit_cooldown := maxf(0.0, float(person.get_meta("car_hit_cooldown", 0.0)) - delta)
             person.set_meta("car_hit_cooldown", hit_cooldown)
         var npc_anim := person.get_meta("walk_animation_player", null) as AnimationPlayer
+        var npc_skeleton := person.get_meta("walk_skeleton", null) as Skeleton3D
         if npc_anim != null:
             var npc_walk_name := str(person.get_meta("walk_animation_name", ""))
             if npc_walk_name != "" and npc_anim.current_animation != npc_walk_name:
                 npc_anim.play(npc_walk_name)
             npc_anim.speed_scale = clampf(speed / 1.15, 0.5, 1.8)
+        elif npc_skeleton != null:
+            var skeleton_phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
+            person.set_meta("walk_phase", skeleton_phase)
+            _animate_pedestrian_skeleton(npc_skeleton, skeleton_phase, angry)
         elif person.has_node("LeftLegPivot") and person.has_node("RightLegPivot") and person.has_node("LeftArmPivot") and person.has_node("RightArmPivot"):
-            # Procedural gait is only used by the fallback pedestrian rig.
             var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
             person.set_meta("walk_phase", phase)
             var swing: float = sin(phase) * (0.62 if angry else 0.48)
@@ -736,6 +740,7 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     person.set_meta("car_hit_cooldown", 0.0)
     person.set_meta("walk_animation_player", "")
     person.set_meta("walk_animation_name", "")
+    person.set_meta("walk_skeleton", "")
     add_child(person)
     pedestrians.append(person)
 
@@ -748,6 +753,9 @@ func _person(pos: Vector3, direction: Vector3) -> void:
             character.position = Vector3.ZERO
             character.scale = Vector3.ONE
             person.add_child(character)
+            var npc_skeleton := _find_character_skeleton(character)
+            if npc_skeleton != null:
+                person.set_meta("walk_skeleton", npc_skeleton)
             var anim := _find_character_animation_player(character)
             if anim != null:
                 var walk_name := ""
@@ -767,6 +775,29 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     # Fallback procedural pedestrian if the custom GLB cannot be loaded.
     _build_fallback_pedestrian(person)
 
+
+func _animate_pedestrian_skeleton(skeleton: Skeleton3D, phase: float, _angry: bool) -> void:
+    var swing := sin(phase) * 0.38
+    _set_pedestrian_bone(skeleton, "LeftUpperLeg", Vector3.RIGHT, swing)
+    _set_pedestrian_bone(skeleton, "RightUpperLeg", Vector3.RIGHT, -swing)
+    _set_pedestrian_bone(skeleton, "LeftLowerLeg", Vector3.RIGHT, maxf(0.0, -swing) * 0.5)
+    _set_pedestrian_bone(skeleton, "RightLowerLeg", Vector3.RIGHT, maxf(0.0, swing) * 0.5)
+    _set_pedestrian_bone(skeleton, "LeftUpperArm", Vector3.RIGHT, -swing * 0.7)
+    _set_pedestrian_bone(skeleton, "RightUpperArm", Vector3.RIGHT, swing * 0.7)
+
+func _set_pedestrian_bone(skeleton: Skeleton3D, bone_name: String, axis: Vector3, angle: float) -> void:
+    var index := skeleton.find_bone(bone_name)
+    if index >= 0:
+        skeleton.set_bone_pose_rotation(index, Quaternion(axis, angle))
+
+func _find_character_skeleton(root: Node) -> Skeleton3D:
+    if root is Skeleton3D:
+        return root as Skeleton3D
+    for child in root.get_children():
+        var found := _find_character_skeleton(child)
+        if found != null:
+            return found
+    return null
 
 func _find_character_animation_player(root: Node) -> AnimationPlayer:
     if root is AnimationPlayer:
