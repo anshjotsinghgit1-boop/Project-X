@@ -5,9 +5,10 @@ Coordinates are projected to UTM 43N and stored in metres relative to the
 centre of the selected area. OSM data is © OpenStreetMap contributors (ODbL).
 """
 from __future__ import annotations
-import argparse, json, math
+import argparse, json, math, time
 from pathlib import Path
 import osmnx as ox
+import requests
 import trimesh
 import numpy as np
 from shapely.geometry import box, Polygon, MultiPolygon, LineString, MultiLineString
@@ -124,6 +125,34 @@ def add_detailed_building(scene, building, index):
                     [205,197,180,255],0.10)
 
 
+OVERPASS_ENDPOINTS = [
+    "https://overpass.kumi.systems/api",
+    "https://overpass.nchc.org.tw/api",
+    "https://overpass-api.de/api",
+]
+
+def overpass_with_retry(operation, description):
+    """Run an OSMnx Overpass query with mirror failover and exponential backoff."""
+    ox.settings.requests_timeout = 180
+    last_error = None
+    attempt = 0
+    for endpoint in OVERPASS_ENDPOINTS:
+        ox.settings.overpass_url = endpoint
+        for mirror_attempt in range(2):
+            attempt += 1
+            try:
+                print(f"{description}: attempt {attempt} via {endpoint}", flush=True)
+                return operation()
+            except (ox._errors.ResponseStatusCodeError, requests.RequestException, TimeoutError) as exc:
+                last_error = exc
+                wait = min(8 * (2 ** (attempt - 1)), 64)
+                print(f"{description} failed via {endpoint}: {exc}. Retrying in {wait}s.", flush=True)
+                time.sleep(wait)
+    raise RuntimeError(
+        f"{description} failed on all configured Overpass attempts. "
+        "Re-run the workflow later; public Overpass services may be busy."
+    ) from last_error
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="assets/cities/bandra_west")
@@ -151,7 +180,10 @@ def main():
     actual_center_lon, actual_center_lat = to_wgs.transform(center.x, center.y)
 
     print("Downloading OSM driving network...")
-    graph = ox.graph_from_bbox(bbox=bbox_wgs, network_type="drive", simplify=True, retain_all=False)
+    graph = overpass_with_retry(
+        lambda: ox.graph_from_bbox(bbox=bbox_wgs, network_type="drive", simplify=True, retain_all=False),
+        "Downloading driving network",
+    )
     edges = ox.graph_to_gdfs(graph, nodes=False, edges=True).to_crs(CRS_METRIC)
     print("Downloading OSM building, park and path features...")
     tags = {
@@ -162,7 +194,10 @@ def main():
         "highway": ["footway", "pedestrian", "path", "steps"],
         "waterway": True,
     }
-    features = ox.features_from_bbox(bbox=bbox_wgs, tags=tags).to_crs(CRS_METRIC)
+    features = overpass_with_retry(
+        lambda: ox.features_from_bbox(bbox=bbox_wgs, tags=tags),
+        "Downloading buildings and land features",
+    ).to_crs(CRS_METRIC)
     features = features[features.geometry.intersects(bounds)]
 
     chunks = {}
