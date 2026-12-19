@@ -42,7 +42,11 @@ func _ready() -> void:
     city_world = get_node_or_null("../World")
     camera_yaw = global_rotation.y
     pivot.rotation = Vector3(camera_pitch, camera_yaw - global_rotation.y, 0.0)
-    _build_character()
+    # Keep the lightweight capsule visible and allow one frame to render before
+    # importing the 10 MB animated character model.
+    await get_tree().process_frame
+    if is_inside_tree():
+        _build_character()
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -184,9 +188,7 @@ func request_power() -> void:
         power_active_timer = 5.0
 
 func _build_character() -> void:
-    var old_visual := get_node_or_null("Visual")
-    if old_visual is MeshInstance3D:
-        old_visual.visible = false
+    var old_visual := get_node_or_null("Visual") as MeshInstance3D
 
     character_root = Node3D.new()
     character_root.name = "CharacterModel"
@@ -211,8 +213,13 @@ func _build_character() -> void:
 
     character_animation_player = _find_animation_player(imported_character)
     if character_animation_player == null:
-        push_error("The animated GLB has no AnimationPlayer. Check the GLB import.")
+        push_error("The animated GLB has no AnimationPlayer. Keeping the fallback capsule visible.")
+        imported_character.queue_free()
+        character_root = null
         return
+
+    if old_visual != null:
+        old_visual.visible = false
 
     for animation_name in character_animation_player.get_animation_list():
         var clip := character_animation_player.get_animation(animation_name)
