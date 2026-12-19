@@ -35,7 +35,7 @@ def main():
             if block.users == 0:
                 datablocks.remove(block)
 
-    plaster = material("Warm Mumbai exterior plaster", (0.72, 0. sixty if False else 0.64, 0.52))
+    plaster = material("Warm Mumbai exterior plaster", (0.72, 0.64, 0.52))
     concrete = material("Weathered concrete", (0.43, 0.45, 0.43))
     trim = material("Cream painted trim", (0.88, 0.82, 0.68))
     glass = material("Blue green glass", (0.055, 0.19, 0.23), 0.22, 0.18)
@@ -67,8 +67,8 @@ def main():
     def wall_x(x1, x2, y, z, height, depth, mat, coll=True, name="Wall"):
         return box(name, ((x1+x2)/2, y, z), (x2-x1, depth, height), mat, coll)
 
-    def wall_z(x, y1, y2, z, height, depth, mat, coll=True, name="Wall"):
-        return box(name, (x, (y1+y2)/2, z), (depth, y2-y1, height), mat, coll)
+    def wall_z(x, z1, z2, y, height, depth, mat, coll=True, name="Wall"):
+        return box(name, (x, y, (z1+z2)/2), (depth, height, z2-z1), mat, coll)
 
     # Main dimensions: 16 x 16 m, ground lobby + four residential floors.
     W, D, FLOOR_H, FLOORS = 16.0, 16.0, 3.2, 5
@@ -98,8 +98,8 @@ def main():
                     box("Window frame", (x+dx, base+1.95, FRONT-0.09), (0.07, 1.7, 0.09), trim)
                 box("Window sill", (x, base+1.12, FRONT-0.11), (2.15, 0.12, 0.22), trim)
         wall_x(-8, 8, D/2-0.12, base+1.6, 3.2, 0.24, plaster, True, "Rear facade")
-        wall_z(-8+0.12, base, base+3.2, 0, 3.2, 0.24, plaster, True, "Left side")
-        wall_z(8-0.12, base, base+3.2, 0, 3.2, 0.24, plaster, True, "Right side")
+        wall_z(-8+0.12, -8, 8, base+1.6, 3.2, 0.24, plaster, True, "Left side")
+        wall_z(8-0.12, -8, 8, base+1.6, 3.2, 0.24, plaster, True, "Right side")
         # Side windows as inset glass panels.
         for side in (-1, 1):
             for zpos in (-4.8, -1.6, 1.6, 4.8):
@@ -109,11 +109,13 @@ def main():
         box("Ceiling band", (0, base+3.05, 0), (16.0, 0.18, 16.0), trim)
         if floor > 0:
             # Corridor partitions leave a clear route from stairs to each apartment.
-            wall_z(-3.0, -5.8, 5.8, 0, 2.75, 0.16, interior, True, "Corridor partition left")
-            wall_z(3.0, -5.8, 5.8, 0, 2.75, 0.16, interior, True, "Corridor partition right")
-            for zpos in (-4.5, 0.0, 4.5):
-                box("Apartment door", (-3.0, base+1.05, zpos), (0.12, 2.1, 1.0), wood)
-                box("Apartment door", (3.0, base+1.05, zpos), (0.12, 2.1, 1.0), wood)
+            for side_x in (-3.0, 3.0):
+                cursor = -5.8
+                for zpos in (-4.5, 0.0, 4.5):
+                    wall_z(side_x, cursor, zpos-0.55, base+1.375, 2.75, 0.16, interior, True, "Corridor partition")
+                    box("Apartment door", (side_x, base+1.05, zpos), (0.12, 2.1, 1.0), wood)
+                    cursor = zpos+0.55
+                wall_z(side_x, cursor, 5.8, base+1.375, 2.75, 0.16, interior, True, "Corridor partition")
         # Front balconies, one for each residential floor.
         if floor > 0:
             for x in (-5.4, -1.8, 1.8, 5.4):
@@ -212,7 +214,10 @@ def main():
     text_obj.location = (-2.05, 2.57, -9.07)
     text_obj.rotation_euler[0] = 1.5708
     text_obj.data.materials.append(trim)
-    visual[trim].append(text_obj)
+    bpy.context.view_layer.objects.active = text_obj
+    text_obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    visual[trim].append(bpy.context.object)
 
     # Join visual objects by material to keep draw calls under control.
     for mat, objects in visual.items():
