@@ -154,7 +154,7 @@ func _make_materials() -> void:
     window_material = _material(Color(0.10, 0.22, 0.29), 0.28)
     trim_material = _material(Color(0.82, 0.78, 0.68))
     # Realistic charcoal asphalt, warm concrete pavements and crisp road paint.
-    road_material = _material(Color(0.16, 0.17, 0.18), 0.98)
+    road_material = _make_road_material()
     sidewalk_material = _material(Color(0.58, 0.57, 0.53), 0.92)
 
 func _material(color: Color, rough: float = 0.85) -> StandardMaterial3D:
@@ -209,6 +209,7 @@ func _build_city() -> void:
             _crosswalk(Vector3(p, 0.12, p))
 
     _junction_details(half)
+    _add_road_surface_details(half)
 
     # Buildings are generated in nearby chunks over multiple frames.
     # Roads remain a lightweight continuous grid so there are no loading screens.
@@ -217,6 +218,69 @@ func _build_city() -> void:
     _car(Vector3(-21, 0.0, -25.0), Vector3.ZERO, 0.0)
     traffic_cars.back().set_meta("drive_speed", 0.0)
     _add_street_props(half)
+
+func _make_road_material() -> StandardMaterial3D:
+    var material := _material(Color(0.19, 0.20, 0.205), 0.98)
+    # Fine procedural asphalt grain keeps the large road surfaces from looking
+    # like flat charcoal slabs while remaining a single draw surface per road.
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+    noise.frequency = 0.075
+    noise.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+    var texture := NoiseTexture2D.new()
+    texture.width = 256
+    texture.height = 256
+    texture.seamless = true
+    texture.noise = noise
+    material.albedo_texture = texture
+    material.uv1_scale = Vector3(3.0, 3.0, 3.0)
+    return material
+
+func _add_road_surface_details(half: float) -> void:
+    var white := _material(Color(0.82, 0.83, 0.80), 0.86)
+    var concrete_joint := _material(Color(0.43, 0.43, 0.40), 0.98)
+    var drain_mat := _material(Color(0.075, 0.085, 0.09), 0.92, 0.35)
+    var metal := _material(Color(0.22, 0.24, 0.25), 0.55, 0.72)
+    var span := city_blocks * block_size
+    # Broken lane separators, kept clear of junctions and the double-yellow centre.
+    for road_index in range(city_blocks + 1):
+        var p := -half + float(road_index) * block_size
+        for segment in range(city_blocks * 2):
+            var along := -half + float(segment) * block_size * 0.5 + block_size * 0.25
+            if fposmod(absf(along - p), block_size) < 8.0:
+                continue
+            _add_box("LaneDash_EW", Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p - 2.85), white, false)
+            _add_box("LaneDash_EW", Vector3(3.2, 0.022, 0.10), Vector3(along, 0.115, p + 2.85), white, false)
+            _add_box("LaneDash_NS", Vector3(0.10, 0.022, 3.2), Vector3(p - 2.85, 0.12, along), white, false)
+            _add_box("LaneDash_NS", Vector3(0.10, 0.022, 3.2), Vector3(p + 2.85, 0.12, along), white, false)
+        # Pavement expansion joints: short, regular seams make the sidewalks read as slabs.
+        for segment in range(city_blocks * 2):
+            var along := -half + float(segment) * block_size * 0.5 + block_size * 0.25
+            for side in [-1.0, 1.0]:
+                var sidewalk_z := p + side * (road_width * 0.5 + 1.1)
+                var sidewalk_x := p + side * (road_width * 0.5 + 1.1)
+                _add_box("PavementJoint_EW", Vector3(0.035, 0.012, 2.0), Vector3(along, 0.255, sidewalk_z), concrete_joint, false)
+                _add_box("PavementJoint_NS", Vector3(2.0, 0.012, 0.035), Vector3(sidewalk_x, 0.255, along), concrete_joint, false)
+        # Drain covers at regular intervals along each kerb.
+        for segment in range(city_blocks):
+            var along := -half + float(segment) * block_size + block_size * 0.5
+            for side in [-1.0, 1.0]:
+                var drain_z := p + side * (road_width * 0.5 - 0.22)
+                var drain_x := p + side * (road_width * 0.5 - 0.22)
+                _add_box("StormDrain_EW", Vector3(1.05, 0.035, 0.28), Vector3(along, 0.145, drain_z), drain_mat, false)
+                _add_box("StormDrain_NS", Vector3(0.28, 0.035, 1.05), Vector3(drain_x, 0.15, along), drain_mat, false)
+                for slot in range(5):
+                    var slot_offset := (float(slot) - 2.0) * 0.16
+                    _add_box("DrainSlot_EW", Vector3(0.035, 0.012, 0.22), Vector3(along + slot_offset, 0.17, drain_z), metal, false)
+                    _add_box("DrainSlot_NS", Vector3(0.22, 0.012, 0.035), Vector3(drain_x, 0.175, along + slot_offset), metal, false)
+    # Manhole covers sit on the carriageway between intersections.
+    for ix in range(city_blocks):
+        for iz in range(city_blocks):
+            var centre := Vector3(-half + (float(ix) + 0.5) * block_size, 0.13, -half + (float(iz) + 0.5) * block_size)
+            _add_box("UtilityCover", Vector3(0.9, 0.035, 0.9), centre, metal, false)
+            for ring in range(4):
+                var inset := 0.12 + float(ring) * 0.12
+                _add_box("UtilityCoverGroove", Vector3(0.62 - ring * 0.10, 0.012, 0.025), centre + Vector3(0, 0.025, inset - 0.3), drain_mat, false)
 
 func _junction_details(half: float) -> void:
     var paint := _material(Color(0.94, 0.94, 0.88), 0.72)
