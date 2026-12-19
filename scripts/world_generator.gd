@@ -21,6 +21,7 @@ var active_chunk_root: Node3D
 var loaded_chunks: Dictionary = {}
 var streaming_timer: float = 0.0
 var streaming_busy: bool = false
+var using_bandra_data: bool = false
 const CHUNK_LOAD_RADIUS: int = 2
 const CHUNK_UNLOAD_RADIUS: int = 3
 
@@ -28,7 +29,19 @@ func _ready() -> void:
     rng.seed = seed_value
     city_half_extent = city_blocks * block_size * 0.5
     _make_materials()
-    _build_city()
+    if FileAccess.file_exists("res://assets/cities/bandra_west/manifest.json"):
+        using_bandra_data = true
+        city_half_extent = 500.0
+        var runtime_script := load("res://scripts/bandra_city_runtime.gd")
+        if runtime_script != null:
+            var runtime := Node3D.new()
+            runtime.name = "BandraCityRuntime"
+            runtime.set_script(runtime_script)
+            add_child(runtime)
+        else:
+            push_error("Bandra city runtime script could not be loaded.")
+    else:
+        _build_city()
 
 func _process(delta: float) -> void:
     vehicle_contact_timer = maxf(0.0, vehicle_contact_timer - delta)
@@ -38,7 +51,7 @@ func _process(delta: float) -> void:
     var limit: float = city_half_extent + road_width + 7.0
     var player := get_node_or_null("../Player") as CharacterBody3D
     streaming_timer -= delta
-    if player != null and streaming_timer <= 0.0 and not streaming_busy:
+    if player != null and not using_bandra_data and streaming_timer <= 0.0 and not streaming_busy:
         streaming_timer = 0.75
         _stream_city_chunks()
     for person: Node3D in pedestrians:
