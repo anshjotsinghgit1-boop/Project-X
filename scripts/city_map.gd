@@ -69,6 +69,7 @@ func _draw() -> void:
         var map_rect := Rect2(Vector2.ZERO, MINI_SIZE)
         draw_style_box(_panel_style(), map_rect)
         _draw_map(map_rect)
+        draw_string(ThemeDB.fallback_font, Vector2(10, 19), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 func _draw_map(map_rect: Rect2) -> void:
     draw_rect(map_rect, Color(0.10, 0.14, 0.16, 0.96), true)
