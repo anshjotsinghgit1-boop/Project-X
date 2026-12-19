@@ -157,16 +157,28 @@ func _process(delta: float) -> void:
             car.position.z = limit
 
 func _make_materials() -> void:
-    for color in [Color(0.68, 0.57, 0.43), Color(0.48, 0.52, 0.55), Color(0.72, 0.69, 0.60), Color(0.34, 0.42, 0.48), Color(0.60, 0.48, 0.38), Color(0.75, 0.73, 0.67)]:
+    # Muted architectural palette with fine concrete/plaster surface breakup.
+    var facade_noise := FastNoiseLite.new()
+    facade_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    facade_noise.frequency = 0.11
+    facade_noise.fractal_octaves = 3
+    var facade_texture := NoiseTexture2D.new()
+    facade_texture.width = 256
+    facade_texture.height = 256
+    facade_texture.seamless = true
+    facade_texture.noise = facade_noise
+    for color in [Color(0.53, 0.48, 0.40), Color(0.38, 0.41, 0.43), Color(0.58, 0.55, 0.48), Color(0.29, 0.34, 0.37), Color(0.47, 0.37, 0.29), Color(0.61, 0.59, 0.53)]:
         var mat := StandardMaterial3D.new()
         mat.albedo_color = color
-        mat.roughness = 0.86
+        mat.albedo_texture = facade_texture
+        mat.roughness = 0.94
+        mat.uv1_scale = Vector3(2.5, 2.5, 2.5)
         building_materials.append(mat)
-    window_material = _material(Color(0.10, 0.22, 0.29), 0.28)
-    trim_material = _material(Color(0.82, 0.78, 0.68))
+    window_material = _material(Color(0.055, 0.11, 0.15), 0.18)
+    trim_material = _material(Color(0.57, 0.54, 0.47), 0.92)
     # Realistic charcoal asphalt, warm concrete pavements and crisp road paint.
     road_material = _make_road_material()
-    sidewalk_material = _material(Color(0.58, 0.57, 0.53), 0.92)
+    sidewalk_material = _material(Color(0.49, 0.48, 0.44), 0.96)
 
 func _material(color: Color, rough: float = 0.85) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()
