@@ -148,6 +148,7 @@ def main():
     west_lon, south_lat = to_wgs.transform(bounds.bounds[0], bounds.bounds[1])
     east_lon, north_lat = to_wgs.transform(bounds.bounds[2], bounds.bounds[3])
     bbox_wgs = (west_lon, south_lat, east_lon, north_lat)
+    actual_center_lon, actual_center_lat = to_wgs.transform(center.x, center.y)
 
     print("Downloading OSM driving network...")
     graph = ox.graph_from_bbox(bbox=bbox_wgs, network_type="drive", simplify=True, retain_all=False)
@@ -238,7 +239,7 @@ def main():
         "attribution": "© OpenStreetMap contributors",
         "license": "Open Database License (ODbL)",
         "crs": CRS_METRIC,
-        "center": {"lat": CENTER_LAT, "lon": CENTER_LON},
+        "center": {"lat": round(actual_center_lat, 7), "lon": round(actual_center_lon, 7)},
         "area_metres": args.area,
         "chunk_metres": args.chunk,
         "chunk_count": len(chunks),
