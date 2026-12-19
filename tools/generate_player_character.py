@@ -233,8 +233,8 @@ def main():
     animate_action("Punch", [1,3,5,8], punch)
 
     bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.select_all(action="DESELECT")
-    arm.select_set(True)
+    # Export the armature and every bone-parented mesh object together.
+    bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm
     os.makedirs("assets/characters", exist_ok=True)
     bpy.ops.export_scene.gltf(
