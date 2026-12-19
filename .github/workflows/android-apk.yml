@@ -124,3 +124,5 @@ jobs:
           path: build/ProjectX-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild requested with the latest committed game assets.
