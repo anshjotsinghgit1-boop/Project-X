@@ -17,10 +17,10 @@ background_mode = 1
 background_color = Color(0.38, 0.57, 0.75, 1)
 ambient_light_source = 3
 ambient_light_color = Color(0.68, 0.73, 0.82, 1)
-ambient_light_energy = 0.92
+ambient_light_energy = 0.72
 fog_enabled = true
 fog_light_color = Color(0.62, 0.70, 0.77, 1)
-fog_density = 0.0012
+fog_density = 0.00055
 tonemap_mode = 2
 
 [node name="Main" type="Node3D"]
@@ -50,8 +50,11 @@ fov = 70.0
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.9, -0.6, 0)
-shadow_enabled = false
-light_energy = 0.92
+shadow_enabled = true
+shadow_bias = 0.035
+shadow_normal_bias = 1.2
+max_distance = 90.0
+light_energy = 1.15
 shadow_opacity = 0.58
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
