@@ -177,92 +177,18 @@ def main():
         modifier = obj.modifiers.new("Character Armature", "ARMATURE")
         modifier.object = arm
 
-    # Animation keyframes are intentionally stylized, readable and non-graphic.
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.select_all(action="DESELECT")
-    arm.select_set(True)
-    bpy.ops.object.mode_set(mode="POSE")
-    bones = arm.pose.bones
-    for bone in bones:
-        bone.rotation_mode = "XYZ"
-
-    def animate_action(name, frames, pose_fn):
-        bpy.ops.object.mode_set(mode="OBJECT")
-        action = bpy.data.actions.new(name)
-        arm.animation_data_create()
-        arm.animation_data.action = action
-        bpy.ops.object.mode_set(mode="POSE")
-        for frame in frames:
-            bpy.context.scene.frame_set(frame)
-            pose_fn(frame)
-            for bone_name in ("Hips","Spine","Chest","Head","LeftUpperLeg","RightUpperLeg","LeftLowerLeg","RightLowerLeg","LeftUpperArm","RightUpperArm","LeftLowerArm","RightLowerArm"):
-                pb = bones.get(bone_name)
-                if pb:
-                    pb.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        return action
-
-    def reset_pose():
-        for bone in bones:
-            bone.rotation_euler = (0,0,0)
-
-    def idle(frame):
-        reset_pose()
-        breath = math.sin((frame-1) * math.pi) * 0.018
-        bones["Chest"].rotation_euler.x = breath
-        bones["Head"].rotation_euler.z = math.sin((frame-1)*math.pi) * 0.012
-
-    def gait(frame, amount):
-        reset_pose()
-        phase = (frame-1) * math.pi
-        swing = math.sin(phase) * amount
-        bones["LeftUpperLeg"].rotation_euler.x = swing
-        bones["RightUpperLeg"].rotation_euler.x = -swing
-        bones["LeftLowerLeg"].rotation_euler.x = max(0.0,-swing)*0.65
-        bones["RightLowerLeg"].rotation_euler.x = max(0.0,swing)*0.65
-        bones["LeftUpperArm"].rotation_euler.x = -swing*0.72
-        bones["RightUpperArm"].rotation_euler.x = swing*0.72
-        bones["LeftLowerArm"].rotation_euler.x = -0.12
-        bones["RightLowerArm"].rotation_euler.x = -0.12
-        bones["Hips"].rotation_euler.z = math.sin(phase)*0.025
-
-    def punch(frame):
-        reset_pose()
-        t = (frame-1)/7.0
-        # Guard -> short forward extension -> return to guard.
-        reach = math.sin(min(1.0,t)*math.pi) if t < 1.0 else 0.0
-        bones["Chest"].rotation_euler.z = -0.06*reach
-        bones["RightUpperArm"].rotation_euler.x = -1.05*reach - 0.18
-        bones["RightUpperArm"].rotation_euler.z = -0.28*reach
-        bones["RightLowerArm"].rotation_euler.x = -0.85*reach
-        bones["LeftUpperArm"].rotation_euler.x = -0.32
-        bones["LeftLowerArm"].rotation_euler.x = -0.55
-
-    actions = {
-        "Idle-loop": animate_action("Idle-loop", [1,13,25], idle),
-        "Walk-loop": animate_action("Walk-loop", [1,5,9,13,17], lambda f: gait(f,0.42)),
-        "Run-loop": animate_action("Run-loop", [1,4,7,10,13], lambda f: gait(f,0.72)),
-        "Punch": animate_action("Punch", [1,3,5,8], punch),
-    }
-
     bpy.ops.object.mode_set(mode="OBJECT")
-    # Export each action independently. The GLB merge step combines animation
-    # channels while preserving one shared character mesh and skeleton.
+    # Export the complete skinned character. Godot drives the named skeleton
+    # bones procedurally for idle, walk, run and a stylized punch.
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm
     os.makedirs("assets/characters", exist_ok=True)
-    for name, action in actions.items():
-        arm.animation_data.action = action
-        bpy.context.scene.frame_set(1)
-        slug = name.lower().replace("-", "_")
-        temp_path = f"assets/characters/.mumbai_player_{slug}.glb"
-        bpy.ops.export_scene.gltf(
-            filepath=temp_path, export_format="GLB",
-            use_selection=True, export_apply=True,
-            export_animations=True, export_nla_strips=False,
-            export_skins=True, export_yup=True
-        )
-        print("Exported animation", name, "to", temp_path)
+    bpy.ops.export_scene.gltf(
+        filepath=OUT, export_format="GLB",
+        use_selection=True, export_apply=True,
+        export_animations=False, export_skins=True, export_yup=True
+    )
+    print("Exported skinned character", OUT)
 
 if __name__ == "__main__":
     import os
