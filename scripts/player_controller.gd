@@ -326,13 +326,3 @@ func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) 
         _set_bone_rotation("LeftLowerArm", Vector3.RIGHT, -0.10)
         _set_bone_rotation("RightLowerArm", Vector3.RIGHT, -0.10)
 
-    if punch_timer > 0.0:
-        # A brief stylized game pose, with no realistic combat choreography.
-        var punch_progress := 1.0 - punch_timer / 0.32
-        var punch_strength := sin(clampf(punch_progress, 0.0, 1.0) * PI)
-        _set_bone_rotation("Chest", Vector3.FORWARD, -0.06 * punch_strength)
-        _set_bone_rotation("RightUpperArm", Vector3.RIGHT, -0.95 * punch_strength - 0.12)
-        _set_bone_rotation("RightUpperArm", Vector3.FORWARD, -0.22 * punch_strength)
-        _set_bone_rotation("RightLowerArm", Vector3.RIGHT, -0.72 * punch_strength)
-        _set_bone_rotation("LeftUpperArm", Vector3.RIGHT, -0.28)
-        _set_bone_rotation("LeftLowerArm", Vector3.RIGHT, -0.48)
