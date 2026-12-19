@@ -219,11 +219,6 @@ func get_sprint_pressed() -> bool:
 func _input(event: InputEvent) -> void:
     var screen := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
-        if city_map != null and bool(city_map.get("expanded")):
-            return
-        if city_map != null and event.pressed and event.position.x > screen.x - 205.0 and event.position.y < 205.0:
-            city_map.toggle_map()
-            return
         if event.pressed:
             if _is_power_zone(event.position, screen) and power_touch_id == -1:
                 power_touch_id = event.index
