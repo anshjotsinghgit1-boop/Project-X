@@ -101,8 +101,8 @@ func _build_roads(parent: Node3D, road_list: Array) -> void:
             var a2 := Vector3(a.x-side.x, 0.015, a.y-side.y)
             var b1 := Vector3(b.x+side.x, 0.015, b.y+side.y)
             var b2 := Vector3(b.x-side.x, 0.015, b.y-side.y)
-            st.add_vertex(a1); st.add_vertex(a2); st.add_vertex(b1)
-            st.add_vertex(b1); st.add_vertex(a2); st.add_vertex(b2)
+            st.add_vertex(a1); st.add_vertex(b1); st.add_vertex(a2)
+            st.add_vertex(b1); st.add_vertex(b2); st.add_vertex(a2)
             count += 1
     if count > 0:
         st.generate_normals()
