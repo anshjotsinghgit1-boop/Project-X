@@ -52,10 +52,10 @@ def main():
     collision_objects = []
 
     def box(name, loc, size, mat, coll=False):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(loc[0], loc[2], loc[1]))
         obj = bpy.context.object
         obj.name = name
-        obj.dimensions = size
+        obj.dimensions = (size[0], size[2], size[1])
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         obj.data.materials.append(mat)
         if coll:
@@ -184,7 +184,7 @@ def main():
         box("Roof parapet frontback", (0, roof_y+0.65, z), (16.0, 1.2, 0.25), plaster, True)
     box("Rooftop utility room", (-4.5, roof_y+1.45, 4.5), (5.0, 2.7, 4.0), plaster, True)
     for x, z in ((2.7, 3.4), (5.4, 3.4), (2.7, 6.0)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=1.8, location=(x, roof_y+1.0, z))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=1.8, location=(x, z, roof_y+1.0))
         tank = bpy.context.object
         tank.name = "Rooftop water tank"
         tank.data.materials.append(dark)
@@ -211,7 +211,7 @@ def main():
     curve.extrude = 0.004
     text_obj = bpy.data.objects.new("Building sign lettering", curve)
     bpy.context.collection.objects.link(text_obj)
-    text_obj.location = (-2.05, 2.57, -9.07)
+    text_obj.location = (-2.05, -9.07, 2.57)
     text_obj.rotation_euler[0] = 1.5708
     text_obj.data.materials.append(trim)
     bpy.context.view_layer.objects.active = text_obj
