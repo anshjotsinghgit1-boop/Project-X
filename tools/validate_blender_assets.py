@@ -1,10 +1,18 @@
 from pygltflib import GLTF2
 
 player = GLTF2().load("assets/characters/mumbai_player.glb")
-if not player.meshes or not player.skins:
-    raise SystemExit("Player GLB must contain meshes and a skin.")
-if not any(node.skin is not None for node in player.nodes):
-    raise SystemExit("No node is bound to the player skin.")
+if not player.meshes or not player.nodes:
+    raise SystemExit("Player GLB must contain renderable meshes and a bone hierarchy.")
+if not player.animations:
+    raise SystemExit("Player GLB contains no animation clips.")
+animated_targets = {
+    channel.target.node
+    for animation in player.animations
+    for channel in (animation.channels or [])
+    if channel.target is not None and channel.target.node is not None
+}
+if not animated_targets:
+    raise SystemExit("Player animations contain no animated bone nodes.")
 names = [animation.name.lower() for animation in (player.animations or [])]
 for required in ("idle", "walk", "run", "punch"):
     if not any(required in name for name in names):
