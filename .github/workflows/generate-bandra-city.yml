@@ -1,6 +1,11 @@
 name: Generate Bandra West City Data
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_bandra.py"
+      - ".github/workflows/generate-bandra-city.yml"
   workflow_dispatch:
     inputs:
       area_metres:
