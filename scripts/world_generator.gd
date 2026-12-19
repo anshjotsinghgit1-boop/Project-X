@@ -98,7 +98,8 @@ func _process(delta: float) -> void:
             if npc_walk_name != "" and npc_anim.current_animation != npc_walk_name:
                 npc_anim.play(npc_walk_name)
             npc_anim.speed_scale = clampf(speed / 1.15, 0.5, 1.8)
-        else:
+        elif person.has_node("LeftLegPivot") and person.has_node("RightLegPivot") and person.has_node("LeftArmPivot") and person.has_node("RightArmPivot"):
+            # Procedural gait is only used by the fallback pedestrian rig.
             var phase: float = float(person.get_meta("walk_phase", 0.0)) + delta * speed * 5.5
             person.set_meta("walk_phase", phase)
             var swing: float = sin(phase) * (0.62 if angry else 0.48)
@@ -731,6 +732,8 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     person.set_meta("angry", false)
     person.set_meta("attack_cooldown", 0.0)
     person.set_meta("car_hit_cooldown", 0.0)
+    person.set_meta("walk_animation_player", "")
+    person.set_meta("walk_animation_name", "")
     add_child(person)
     pedestrians.append(person)
 
