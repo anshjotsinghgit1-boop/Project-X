@@ -23,6 +23,7 @@ var health_fill: ColorRect
 var power_fill: ColorRect
 var health_value_label: Label
 var power_value_label: Label
+var city_map: Control
 const JOYSTICK_RADIUS := 66.0
 
 func _ready() -> void:
@@ -79,7 +80,28 @@ func _build_hud() -> void:
     _add_visual_button("JUMP", Vector2(-122, -126), Vector2(-20, -30), Color(0.10, 0.48, 0.27, 0.94))
     _add_visual_button("POWER", Vector2(-122, -238), Vector2(-20, -148), Color(0.45, 0.20, 0.62, 0.95))
     _build_status_bars()
+    _build_city_map()
 
+
+func _build_city_map() -> void:
+    var map_script := load("res://scripts/city_map.gd")
+    if map_script == null:
+        return
+    city_map = Control.new()
+    city_map.name = "CityMap"
+    city_map.set_script(map_script)
+    city_map.anchor_left = 1.0
+    city_map.anchor_right = 1.0
+    city_map.anchor_top = 0.0
+    city_map.anchor_bottom = 0.0
+    city_map.offset_left = -190
+    city_map.offset_top = 14
+    city_map.offset_right = -14
+    city_map.offset_bottom = 190
+    add_child(city_map)
+    var player := get_parent().get_node_or_null("Player") as Node3D
+    if player != null and city_map.has_method("setup_player"):
+        city_map.setup_player(player)
 
 func _build_status_bars() -> void:
     var health_back := ColorRect.new()
@@ -197,6 +219,11 @@ func get_sprint_pressed() -> bool:
 func _input(event: InputEvent) -> void:
     var screen := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
+        if city_map != null and bool(city_map.get("expanded")):
+            return
+        if city_map != null and event.pressed and event.position.x > screen.x - 205.0 and event.position.y < 205.0:
+            city_map.toggle_map()
+            return
         if event.pressed:
             if _is_power_zone(event.position, screen) and power_touch_id == -1:
                 power_touch_id = event.index
