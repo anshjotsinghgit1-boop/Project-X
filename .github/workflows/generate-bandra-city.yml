@@ -37,7 +37,7 @@ jobs:
         run: python -m pip install --upgrade pip osmnx==2.0.6 trimesh
       - name: Generate Bandra West dataset
         run: |
-          python tools/generate_bandra.py --area "${{ inputs.area_metres }}" --chunk "${{ inputs.chunk_metres }}"
+          python tools/generate_bandra.py --area "${{ inputs.area_metres || '1000' }}" --chunk "${{ inputs.chunk_metres || '200' }}"
       - name: Commit generated city data
         run: |
           git config user.name "github-actions[bot]"
