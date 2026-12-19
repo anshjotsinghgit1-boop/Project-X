@@ -349,7 +349,8 @@ func _make_block(center: Vector3) -> void:
     if rng.randf() < 0.22:
         _house_block(center)
         return
-    var count := rng.randi_range(1, 2)
+    # One landmark tower per block prevents identical 16 m assets from intersecting.
+    var count := 1
     for n in range(count):
         var width := rng.randf_range(12.0, 18.0)
         var depth := rng.randf_range(12.0, 18.0)
@@ -370,6 +371,13 @@ func _add_glb_building(pos: Vector3, _target_size: Vector3) -> void:
             if building != null:
                 building.name = "MumbaiEnterableTower"
                 building.position = Vector3(pos.x, 0.0, pos.z)
+                # Fit the reusable Blender tower to this plot instead of leaving
+                # every copy at the same size and allowing neighbouring towers to overlap.
+                building.scale = Vector3(
+                    clampf(_target_size.x / 16.0, 0.78, 1.12),
+                    clampf(_target_size.y / 16.0, 0.78, 1.75),
+                    clampf(_target_size.z / 16.0, 0.78, 1.12)
+                )
                 _attach_node(building)
                 _add_building_collision(building, building)
                 return
