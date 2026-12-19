@@ -22,11 +22,11 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Generate detailed enterable building
         run: |
-          blender --background --python tools/generate_enterable_building.py -- --output assets/buildings/mumbai_enterable_tower.glb
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/generate_enterable_building.py -- --output assets/buildings/mumbai_enterable_tower.glb
           test -s assets/buildings/mumbai_enterable_tower.glb
           ls -lh assets/buildings/mumbai_enterable_tower.glb
 
