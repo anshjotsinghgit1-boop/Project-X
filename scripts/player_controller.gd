@@ -237,7 +237,7 @@ func _build_character() -> void:
         if clip == null:
             continue
         var normalized_name := animation_name.to_lower()
-        if normalized_name.contains("walk") or normalized_name.contains("idle"):
+        if normalized_name.contains("walk") or normalized_name.contains("run") or normalized_name.contains("idle"):
             clip.loop_mode = Animation.LOOP_LINEAR
         if normalized_name.contains("walk"):
             walk_animation_name = animation_name
