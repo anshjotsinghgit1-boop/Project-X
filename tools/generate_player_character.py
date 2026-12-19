@@ -159,6 +159,24 @@ def main():
         bevel_box(side+" sneaker sole", (sign*0.14,-0.11,0.045), (0.195,0.35,0.045), sole, side+"Foot", 0.018)
         bevel_box(side+" sneaker detail", (sign*0.14,-0.285,0.12), (0.12,0.018,0.045), accent, side+"Foot", 0.01)
 
+    # Convert bone-parented rigid parts into proper one-bone skinned meshes.
+    # This makes Blender's armature actions export as real glTF skin animations.
+    for obj in list(bpy.context.scene.objects):
+        if obj.type != "MESH" or obj.parent != arm or obj.parent_type != "BONE":
+            continue
+        bone_name = obj.parent_bone
+        world_matrix = obj.matrix_world.copy()
+        obj.parent = None
+        obj.matrix_world = world_matrix
+        obj.parent = arm
+        obj.parent_type = "OBJECT"
+        obj.matrix_parent_inverse = arm.matrix_world.inverted()
+        obj.matrix_world = world_matrix
+        group = obj.vertex_groups.new(name=bone_name)
+        group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+        modifier = obj.modifiers.new("Character Armature", "ARMATURE")
+        modifier.object = arm
+
     # Animation keyframes are intentionally stylized, readable and non-graphic.
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.select_all(action="DESELECT")
