@@ -8,8 +8,10 @@ from __future__ import annotations
 import argparse, json, math
 from pathlib import Path
 import osmnx as ox
+import trimesh
+import numpy as np
 from shapely.geometry import box, Polygon, MultiPolygon, LineString, MultiLineString
-from shapely.ops import transform
+from shapely.ops import transform, triangulate
 
 CENTER_LAT = 19.0550
 CENTER_LON = 72.8290
@@ -49,6 +51,80 @@ def local_xy(x, y, origin_x, origin_y):
     return [round(x - origin_x, 2), round(-(y - origin_y), 2)]
 
 
+
+def add_box_on_edge(scene, a, b, y, width, height, depth, color, offset=0.0):
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    direction = b - a
+    length = float(np.linalg.norm(direction))
+    if length < 0.05:
+        return
+    tangent = direction / length
+    normal = np.array([-tangent[1], tangent[0]])
+    centre = (a + b) * 0.5 + normal * offset
+    mesh = trimesh.creation.box(extents=[min(width, length * 0.78), height, depth])
+    matrix = np.eye(4)
+    matrix[:3, 0] = [tangent[0], 0.0, tangent[1]]
+    matrix[:3, 1] = [0.0, 1.0, 0.0]
+    matrix[:3, 2] = [normal[0], 0.0, normal[1]]
+    matrix[:3, 3] = [centre[0], y, centre[1]]
+    mesh.apply_transform(matrix)
+    mesh.visual.face_colors = color
+    scene.add_geometry(mesh)
+
+
+def add_detailed_building(scene, building, index):
+    polygon = Polygon(building["footprint"])
+    if not polygon.is_valid:
+        polygon = polygon.buffer(0)
+    if polygon.is_empty or polygon.area < 12:
+        return
+    height = float(building["height"])
+    coords = list(polygon.exterior.coords)[:-1]
+    wall_color = ([174,157,132,255] if index % 4 == 0 else
+                  [146,157,163,255] if index % 4 == 1 else
+                  [190,181,160,255] if index % 4 == 2 else [132,145,148,255])
+    vertices, faces = [], []
+    for i, point in enumerate(coords):
+        nxt = coords[(i+1) % len(coords)]
+        start = len(vertices)
+        vertices.extend([[point[0],0,point[1]],[nxt[0],0,nxt[1]],
+                         [nxt[0],height,nxt[1]],[point[0],height,point[1]]])
+        faces.extend([[start,start+1,start+2],[start,start+2,start+3]])
+    walls = trimesh.Trimesh(vertices=np.asarray(vertices), faces=np.asarray(faces), process=False)
+    walls.visual.face_colors = wall_color
+    scene.add_geometry(walls)
+    roof_vertices, roof_faces = [], []
+    for tri in triangulate(polygon):
+        if not polygon.covers(tri.representative_point()):
+            continue
+        start = len(roof_vertices)
+        roof_vertices.extend([[p[0],height,p[1]] for p in list(tri.exterior.coords)[:3]])
+        roof_faces.append([start,start+1,start+2])
+    if roof_vertices:
+        roof = trimesh.Trimesh(vertices=np.asarray(roof_vertices), faces=np.asarray(roof_faces), process=False)
+        roof.visual.face_colors = [wall_color[0]-12,wall_color[1]-10,wall_color[2]-8,255]
+        scene.add_geometry(roof)
+    floors = max(1,min(30,int(building.get("levels",max(1,round(height/3.1))))))
+    for edge_index, point in enumerate(coords):
+        nxt = coords[(edge_index+1) % len(coords)]
+        edge_len = math.dist(point,nxt)
+        count = max(1,min(12,int(edge_len/3.0)))
+        for floor in range(floors):
+            y = 1.25 + floor*(height/floors)
+            if y+1.0 >= height:
+                continue
+            for window in range(count):
+                t = (window+0.5)/count
+                centre = [point[0]+(nxt[0]-point[0])*t,point[1]+(nxt[1]-point[1])*t]
+                add_box_on_edge(scene,centre,[centre[0]+(nxt[0]-point[0])*0.01,
+                    centre[1]+(nxt[1]-point[1])*0.01],y,min(1.25,edge_len/count*0.58),
+                    1.05,0.10,[35,65,78,255],0.045)
+            if floor > 0 and floor % 2 == 0 and edge_len > 7:
+                add_box_on_edge(scene,point,nxt,y-0.48,edge_len*0.88,0.12,0.32,
+                    [205,197,180,255],0.10)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="assets/cities/bandra_west")
@@ -67,10 +143,7 @@ def main():
     center = point.geometry.iloc[0].centroid
     half = args.area / 2
     bounds = box(center.x-half, center.y-half, center.x+half, center.y+half)
-    west, south, east, north = ox.utils_geo.bbox_from_point(
-        (CENTER_LAT, CENTER_LON), dist=math.sqrt(2) * half, project_utm=True
-    )
-    # Use the projected area bounds converted back to WGS84 for OSM queries.
+    # Convert the projected square bounds to WGS84 for OSM queries.
     import pyproj
     to_wgs = pyproj.Transformer.from_crs(CRS_METRIC, "EPSG:4326", always_xy=True)
     west_lon, south_lat = to_wgs.transform(bounds.bounds[0], bounds.bounds[1])
@@ -180,8 +253,15 @@ def main():
     (out / "map_data.json").write_text(json.dumps({"manifest": manifest, "roads": road_map}, separators=(",", ":")), encoding="utf-8")
     for old in chunks_dir.glob("*.json"):
         old.unlink()
+    for old in chunks_dir.glob("*.glb"):
+        old.unlink()
     for key, data in chunks.items():
         (chunks_dir / f"{key}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        scene = trimesh.Scene()
+        for index, building in enumerate(data["buildings"]):
+            add_detailed_building(scene, building, index)
+        if len(scene.geometry):
+            scene.export(chunks_dir / f"{key}.glb", file_type="glb")
     print(f"Generated {building_count} buildings, {len(road_map)} road segments and {len(chunks)} chunks in {out}")
 
 
