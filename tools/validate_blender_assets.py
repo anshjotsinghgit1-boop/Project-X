@@ -1,0 +1,19 @@
+from pygltflib import GLTF2
+
+player = GLTF2().load("assets/characters/mumbai_player.glb")
+if not player.meshes or not player.skins:
+    raise SystemExit("Player GLB must contain meshes and a skin.")
+if not any(node.skin is not None for node in player.nodes):
+    raise SystemExit("No node is bound to the player skin.")
+names = [animation.name.lower() for animation in (player.animations or [])]
+for required in ("idle", "walk", "run", "punch"):
+    if not any(required in name for name in names):
+        raise SystemExit(f"Player GLB is missing its {required} animation. Found: {names}")
+
+car = GLTF2().load("assets/vehicles/mumbai_sedan.glb")
+if not car.meshes or not any(node.mesh is not None for node in car.nodes):
+    raise SystemExit("Sedan GLB contains no renderable mesh.")
+
+print("Blender asset validation passed.")
+print("Player meshes:", len(player.meshes), "animations:", names)
+print("Sedan meshes:", len(car.meshes))
