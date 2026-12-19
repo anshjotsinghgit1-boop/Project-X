@@ -1,0 +1,43 @@
+name: Generate Enterable Mumbai Building
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/generate_enterable_building.py"
+      - ".github/workflows/generate-enterable-building.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Generate detailed enterable building
+        run: |
+          blender --background --python tools/generate_enterable_building.py -- --output assets/buildings/mumbai_enterable_tower.glb
+          test -s assets/buildings/mumbai_enterable_tower.glb
+          ls -lh assets/buildings/mumbai_enterable_tower.glb
+
+      - name: Commit generated GLB
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/buildings/mumbai_enterable_tower.glb
+          if git diff --cached --quiet; then
+            echo "Generated building is unchanged."
+          else
+            git commit -m "Generate reusable enterable Mumbai apartment building"
+            git push
+          fi
