@@ -9,6 +9,8 @@ import argparse, json, math, time
 from pathlib import Path
 import osmnx as ox
 import requests
+import pandas as pd
+import geopandas as gpd
 import trimesh
 import numpy as np
 import scipy  # Required by OSMnx graph simplification and geometry operations.
@@ -132,6 +134,7 @@ def add_detailed_building(scene, building, index):
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api",
+    "https://overpass.kumi.systems/api",
     "https://overpass.private.coffee/api",
     "https://overpass.nchc.org.tw/api",
 ]
@@ -200,10 +203,41 @@ def main():
         "highway": ["footway", "pedestrian", "path", "steps"],
         "waterway": True,
     }
-    features = overpass_with_retry(
-        lambda: ox.features_from_bbox(bbox=bbox_wgs, tags=tags),
-        "Downloading buildings and land features",
-    ).to_crs(CRS_METRIC)
+    # A single 1 km Overpass feature query can time out even when the road
+    # query succeeds. Fetch four smaller 500 m tiles independently so a
+    # transient timeout does not discard the entire city's building dataset.
+    feature_frames = []
+    tile_count = 2
+    tile_size = args.area / tile_count
+    for tile_x in range(tile_count):
+        for tile_y in range(tile_count):
+            min_x = bounds.bounds[0] + tile_x * tile_size
+            min_y = bounds.bounds[1] + tile_y * tile_size
+            max_x = min_x + tile_size
+            max_y = min_y + tile_size
+            tile_west, tile_south = to_wgs.transform(min_x, min_y)
+            tile_east, tile_north = to_wgs.transform(max_x, max_y)
+            tile_bbox = (tile_west, tile_south, tile_east, tile_north)
+            description = (
+                f"Downloading building/land tile {tile_x + 1},{tile_y + 1}"
+                f" of {tile_count * tile_count}"
+            )
+            tile_features = overpass_with_retry(
+                lambda bbox=tile_bbox: ox.features_from_bbox(bbox=bbox, tags=tags),
+                description,
+            ).to_crs(CRS_METRIC)
+            if not tile_features.empty:
+                feature_frames.append(tile_features)
+
+    if not feature_frames:
+        raise RuntimeError("OpenStreetMap returned no building or land features for Bandra West.")
+    # Ways and relations touching tile borders may be returned more than once.
+    features = gpd.GeoDataFrame(
+        pd.concat(feature_frames, axis=0),
+        geometry="geometry",
+        crs=CRS_METRIC,
+    )
+    features = features[~features.index.duplicated(keep="first")]
     features = features[features.geometry.intersects(bounds)]
 
     chunks = {}
