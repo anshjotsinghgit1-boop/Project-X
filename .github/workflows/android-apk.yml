@@ -90,6 +90,7 @@ jobs:
           test -s assets/characters/mumbai_player.glb
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/generate_city_vehicle.py
           test -s assets/vehicles/mumbai_sedan.glb
+          python3 tools/validate_blender_assets.py
 
       - name: Import project and reject script errors
         shell: bash
