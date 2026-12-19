@@ -11,6 +11,7 @@ import osmnx as ox
 import requests
 import trimesh
 import numpy as np
+import scipy  # Required by OSMnx graph simplification and geometry operations.
 from shapely.geometry import box, Polygon, MultiPolygon, LineString, MultiLineString
 from shapely.ops import transform, triangulate
 
