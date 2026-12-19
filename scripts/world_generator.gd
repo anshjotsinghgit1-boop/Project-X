@@ -435,7 +435,7 @@ func _make_block(center: Vector3) -> void:
         _landmark(center, "CITY GYM", Color(0.16, 0.32, 0.52))
         return
     if center.distance_to(Vector3(84, 0, -84)) < 1.0:
-        _landmark(center, "GUN SHOP", Color(0.38, 0.16, 0.13))
+        _landmark(center, "AUTO GARAGE", Color(0.24, 0.28, 0.32))
         return
     if center.distance_to(Vector3(-84, 0, 84)) < 1.0:
         _landmark(center, "MUMBAI MARKET", Color(0.62, 0.31, 0.10))
