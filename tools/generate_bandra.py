@@ -127,8 +127,8 @@ def add_detailed_building(scene, building, index):
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api",
+    "https://overpass.private.coffee/api",
     "https://overpass.nchc.org.tw/api",
-    "https://overpass-api.de/api",
 ]
 
 def overpass_with_retry(operation, description):
