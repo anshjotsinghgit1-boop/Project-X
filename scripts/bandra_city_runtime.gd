@@ -79,6 +79,7 @@ func _load_chunk(key: Vector2i) -> void:
         if packed != null:
             var buildings := packed.instantiate()
             root.add_child(buildings)
+            _add_collision_recursive(buildings)
     loaded[key] = root
     await get_tree().process_frame
 
@@ -134,6 +135,14 @@ func _build_green_areas(parent: Node3D, areas: Array) -> void:
         item.mesh = mesh
         item.material_override = park_material
         parent.add_child(item)
+
+func _add_collision_recursive(node: Node) -> void:
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            mesh_instance.create_trimesh_collision()
+    for child in node.get_children():
+        _add_collision_recursive(child)
 
 func _make_material(color: Color, roughness: float) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
