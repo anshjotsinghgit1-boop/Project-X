@@ -258,13 +258,13 @@ func _add_road_surface_details(half: float) -> void:
         for segment in range(city_blocks * 2):
             var along := -half + float(segment) * block_size * 0.5 + block_size * 0.25
             for side in [-1.0, 1.0]:
-                var edge := p + side * (road_width * 0.5 + 1.1)
+                var edge: float = p + float(side) * (road_width * 0.5 + 1.1)
                 _append_detail_box(surface, Vector3(0.035, 0.012, 2.0), Vector3(along, 0.255, edge), joint)
                 _append_detail_box(surface, Vector3(2.0, 0.012, 0.035), Vector3(edge, 0.255, along), joint)
         for segment in range(city_blocks):
             var along := -half + float(segment) * block_size + block_size * 0.5
             for side in [-1.0, 1.0]:
-                var edge := p + side * (road_width * 0.5 - 0.22)
+                var edge: float = p + float(side) * (road_width * 0.5 - 0.22)
                 _append_detail_box(surface, Vector3(1.05, 0.035, 0.28), Vector3(along, 0.145, edge), drain)
                 _append_detail_box(surface, Vector3(0.28, 0.035, 1.05), Vector3(edge, 0.15, along), drain)
                 for slot in range(5):
