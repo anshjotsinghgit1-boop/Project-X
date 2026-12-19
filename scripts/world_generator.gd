@@ -359,27 +359,41 @@ func _make_block(center: Vector3) -> void:
         var mat: StandardMaterial3D = building_materials[rng.randi_range(0, building_materials.size() - 1)]
         _add_glb_building(building_pos, Vector3(width, height, depth))
 
-func _add_glb_building(pos: Vector3, target_size: Vector3) -> void:
-    # The legacy abandoned-apartment asset is not a Bandra building. Keep the
-    # fallback city self-contained with locally generated facade geometry.
+func _add_glb_building(pos: Vector3, _target_size: Vector3) -> void:
+    # Reuse one Blender-generated, enterable Mumbai apartment tower for now.
+    # Its origin is at ground level; the GLB includes a dedicated collision mesh.
+    var building_path := "res://assets/buildings/mumbai_enterable_tower.glb"
+    if ResourceLoader.exists(building_path):
+        var packed := load(building_path) as PackedScene
+        if packed != null:
+            var building := packed.instantiate() as Node3D
+            if building != null:
+                building.name = "MumbaiEnterableTower"
+                building.position = Vector3(pos.x, 0.0, pos.z)
+                _attach_node(building)
+                _add_building_collision(building, building)
+                return
+    # Keep the previous lightweight fallback until the Blender asset has been generated.
     var wall := building_materials[rng.randi_range(0, building_materials.size() - 1)]
-    _add_box("MumbaiProceduralBuilding", target_size, pos, wall, true)
-    _facade(pos, target_size.x, target_size.y, target_size.z)
-    var floors: int = maxi(1, int(target_size.y / 3.2))
-    var side_columns: int = maxi(1, int(target_size.z / 3.0))
-    for floor_i in range(floors):
-        var y: float = -target_size.y * 0.5 + 2.1 + floor_i * 3.0
-        if y > target_size.y * 0.5 - 0.7:
-            continue
-        for col in range(side_columns):
-            var z: float = -target_size.z * 0.5 + (float(col) + 0.5) * target_size.z / float(side_columns)
-            _add_box("SideFacadeWindow", Vector3(0.08, 1.25, 1.05), pos + Vector3(-target_size.x * 0.505, y, z), window_material, false)
-            _add_box("SideFacadeWindow", Vector3(0.08, 1.25, 1.05), pos + Vector3(target_size.x * 0.505, y, z), window_material, false)
-    # Flat roof parapet and a small rooftop utility room add a Mumbai apartment silhouette.
-    var parapet := _material(Color(0.72, 0.70, 0.65))
-    _add_box("RoofParapetFront", Vector3(target_size.x + 0.25, 0.8, 0.22), pos + Vector3(0, target_size.y * 0.5 + 0.4, -target_size.z * 0.5), parapet, false)
-    _add_box("RoofParapetBack", Vector3(target_size.x + 0.25, 0.8, 0.22), pos + Vector3(0, target_size.y * 0.5 + 0.4, target_size.z * 0.5), parapet, false)
-    _add_box("RoofUtilityRoom", Vector3(target_size.x * 0.32, 1.8, target_size.z * 0.30), pos + Vector3(target_size.x * 0.22, target_size.y * 0.5 + 0.9, target_size.z * 0.12), wall, false)
+    _add_box("MumbaiProceduralBuilding", _target_size, pos, wall, true)
+    _facade(pos, _target_size.x, _target_size.y, _target_size.z)
+
+func _add_building_collision(root: Node3D, current: Node) -> void:
+    for child in current.get_children():
+        if child is MeshInstance3D:
+            var mesh_instance := child as MeshInstance3D
+            if mesh_instance.name.begins_with("COLLISION_") and mesh_instance.mesh != null:
+                var shape := mesh_instance.mesh.create_trimesh_shape()
+                if shape != null:
+                    var body := StaticBody3D.new()
+                    body.name = "BuildingCollision"
+                    var collision := CollisionShape3D.new()
+                    collision.shape = shape
+                    body.add_child(collision)
+                    root.add_child(body)
+                    body.transform = root.to_local(mesh_instance.global_transform)
+                mesh_instance.visible = false
+        _add_building_collision(root, child)
 func _get_model_bounds(root: Node3D, current: Node) -> AABB:
     var result := AABB()
     var has_bounds := false
