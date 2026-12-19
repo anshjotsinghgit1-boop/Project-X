@@ -1,7 +1,7 @@
 name: Build Android APK
 
 concurrency:
-  group: project-x-android-apk-v2
+  group: project-x-android-apk-v3
   cancel-in-progress: true
 
 "on":
