@@ -212,7 +212,7 @@ func _build_character() -> void:
 
     imported_character.name = "ImportedCharacter"
     # Adjust scale and offset after checking the model in-game.
-    imported_character.scale = Vector3.ONE
+    imported_character.scale = Vector3(0.91, 0.91, 0.91)
     imported_character.rotation.y = model_forward_yaw_offset
     imported_character.position = Vector3.ZERO
     character_root.add_child(imported_character)
@@ -310,17 +310,17 @@ func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) 
     var moving := horizontal_speed > 0.05
     var intensity := clampf(horizontal_speed / (sprint_speed if sprinting else move_speed), 0.0, 1.0)
     var phase := animation_clock * (10.0 if sprinting else 7.0)
-    var breath := sin(animation_clock * 2.2) * 0.018
+    var breath := sin(animation_clock * 2.2) * 0.010
     _set_bone_rotation("Chest", Vector3.FORWARD, breath)
     _set_bone_rotation("Head", Vector3.UP, sin(animation_clock * 1.1) * 0.012)
 
     if moving:
-        var amplitude := 0.70 if sprinting else 0.42
+        var amplitude := 0.48 if sprinting else 0.30
         var swing := sin(phase) * amplitude * intensity
         _set_bone_rotation("LeftUpperLeg", Vector3.RIGHT, swing)
         _set_bone_rotation("RightUpperLeg", Vector3.RIGHT, -swing)
-        _set_bone_rotation("LeftLowerLeg", Vector3.RIGHT, maxf(0.0, -swing) * 0.58)
-        _set_bone_rotation("RightLowerLeg", Vector3.RIGHT, maxf(0.0, swing) * 0.58)
+        _set_bone_rotation("LeftLowerLeg", Vector3.RIGHT, maxf(0.0, -swing) * 0.38)
+        _set_bone_rotation("RightLowerLeg", Vector3.RIGHT, maxf(0.0, swing) * 0.38)
         _set_bone_rotation("LeftUpperArm", Vector3.RIGHT, -swing * 0.72)
         _set_bone_rotation("RightUpperArm", Vector3.RIGHT, swing * 0.72)
         _set_bone_rotation("LeftLowerArm", Vector3.RIGHT, -0.10)
