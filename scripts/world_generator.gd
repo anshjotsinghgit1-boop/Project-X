@@ -354,44 +354,26 @@ func _make_block(center: Vector3) -> void:
         _add_glb_building(building_pos, Vector3(width, height, depth))
 
 func _add_glb_building(pos: Vector3, target_size: Vector3) -> void:
-    var packed := load("res://assets/buildings/abandoned-apartment-building.glb") as PackedScene
-    if packed == null:
-        push_warning("Building GLB could not be loaded; using procedural fallback.")
-        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
-        return
-    var model := packed.instantiate() as Node3D
-    if model == null:
-        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
-        return
-
-    model.name = "AbandonedApartmentBuilding"
-    model.position = Vector3.ZERO
-    _attach_node(model)
-
-    # Measure all imported mesh bounds in model-local space, then fit the asset
-    # to the procedural plot dimensions so different source scales still work.
-    var bounds := _get_model_bounds(model, model)
-    if bounds.size.x <= 0.001 or bounds.size.y <= 0.001 or bounds.size.z <= 0.001:
-        model.queue_free()
-        _add_box("Building_Fallback", target_size, pos, building_materials[rng.randi_range(0, building_materials.size() - 1)], true)
-        return
-
-    model.scale = Vector3(
-        target_size.x / bounds.size.x,
-        target_size.y / bounds.size.y,
-        target_size.z / bounds.size.z
-    )
-    model.position = pos - Vector3(bounds.position.x * model.scale.x, bounds.position.y * model.scale.y, bounds.position.z * model.scale.z)
-    var body := StaticBody3D.new()
-    body.name = "BuildingCollision"
-    body.position = pos + Vector3(0.0, target_size.y * 0.5, 0.0)
-    var collision := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = target_size
-    collision.shape = shape
-    body.add_child(collision)
-    _attach_node(body)
-
+    # The legacy abandoned-apartment asset is not a Bandra building. Keep the
+    # fallback city self-contained with locally generated facade geometry.
+    var wall := building_materials[rng.randi_range(0, building_materials.size() - 1)]
+    _add_box("MumbaiProceduralBuilding", target_size, pos, wall, true)
+    _facade(pos, target_size.x, target_size.y, target_size.z)
+    var floors: int = maxi(1, int(target_size.y / 3.2))
+    var side_columns: int = maxi(1, int(target_size.z / 3.0))
+    for floor_i in range(floors):
+        var y: float = -target_size.y * 0.5 + 2.1 + floor_i * 3.0
+        if y > target_size.y * 0.5 - 0.7:
+            continue
+        for col in range(side_columns):
+            var z: float = -target_size.z * 0.5 + (float(col) + 0.5) * target_size.z / float(side_columns)
+            _add_box("SideFacadeWindow", Vector3(0.08, 1.25, 1.05), pos + Vector3(-target_size.x * 0.505, y, z), window_material, false)
+            _add_box("SideFacadeWindow", Vector3(0.08, 1.25, 1.05), pos + Vector3(target_size.x * 0.505, y, z), window_material, false)
+    # Flat roof parapet and a small rooftop utility room add a Mumbai apartment silhouette.
+    var parapet := _material(Color(0.72, 0.70, 0.65))
+    _add_box("RoofParapetFront", Vector3(target_size.x + 0.25, 0.8, 0.22), pos + Vector3(0, target_size.y * 0.5 + 0.4, -target_size.z * 0.5), parapet, false)
+    _add_box("RoofParapetBack", Vector3(target_size.x + 0.25, 0.8, 0.22), pos + Vector3(0, target_size.y * 0.5 + 0.4, target_size.z * 0.5), parapet, false)
+    _add_box("RoofUtilityRoom", Vector3(target_size.x * 0.32, 1.8, target_size.z * 0.30), pos + Vector3(target_size.x * 0.22, target_size.y * 0.5 + 0.9, target_size.z * 0.12), wall, false)
 func _get_model_bounds(root: Node3D, current: Node) -> AABB:
     var result := AABB()
     var has_bounds := false
