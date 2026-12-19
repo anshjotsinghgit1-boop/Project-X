@@ -795,6 +795,22 @@ func _build_fallback_pedestrian(person: Node3D) -> void:
         _child_box(leg, Vector3(0.18, 0.10, 0.29), Vector3(0, -0.68, -0.045), shoe)
 
 func _car(pos: Vector3, direction: Vector3, yaw: float) -> void:
+    var vehicle_path := "res://assets/vehicles/mumbai_sedan.glb"
+    if ResourceLoader.exists(vehicle_path):
+        var packed := load(vehicle_path) as PackedScene
+        if packed != null:
+            var detailed_car := packed.instantiate() as Node3D
+            if detailed_car != null:
+                detailed_car.name = "MumbaiSedan"
+                detailed_car.position = pos
+                detailed_car.rotation.y = yaw
+                detailed_car.set_meta("drive_direction", direction)
+                detailed_car.set_meta("drive_speed", rng.randf_range(7.0, 11.5))
+                add_child(detailed_car)
+                traffic_cars.append(detailed_car)
+                return
+
+    # Procedural fallback if the Blender vehicle asset is not available.
     var car := Node3D.new()
     car.position = pos
     car.rotation.y = yaw
