@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: generate-enterable-building
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-22.04
