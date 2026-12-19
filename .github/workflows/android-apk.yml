@@ -85,10 +85,10 @@ jobs:
           python3 build_walk.py
           python3 validate_character.py
           sudo apt-get update
-          sudo apt-get install -y blender
-          blender --background --python-exit-code 1 --python tools/generate_player_character.py
+          sudo apt-get install -y blender python3-numpy
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/generate_player_character.py
           test -s assets/characters/mumbai_player.glb
-          blender --background --python-exit-code 1 --python tools/generate_city_vehicle.py
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-exit-code 1 --python tools/generate_city_vehicle.py
           test -s assets/vehicles/mumbai_sedan.glb
 
       - name: Import project and reject script errors
