@@ -182,13 +182,6 @@ def main():
                 if pb:
                     pb.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
         bpy.ops.object.mode_set(mode="OBJECT")
-        track = arm.animation_data.nla_tracks.new()
-        track.name = name
-        strip = track.strips.new(name, 1, action)
-        strip.action_frame_start = action.frame_range[0]
-        strip.action_frame_end = action.frame_range[1]
-        arm.animation_data.action = None
-        bpy.ops.object.mode_set(mode="POSE")
         return action
 
     def reset_pose():
@@ -227,23 +220,31 @@ def main():
         bones["LeftUpperArm"].rotation_euler.x = -0.32
         bones["LeftLowerArm"].rotation_euler.x = -0.55
 
-    animate_action("Idle-loop", [1,13,25], idle)
-    animate_action("Walk-loop", [1,5,9,13,17], lambda f: gait(f,0.42))
-    animate_action("Run-loop", [1,4,7,10,13], lambda f: gait(f,0.72))
-    animate_action("Punch", [1,3,5,8], punch)
+    actions = {
+        "Idle-loop": animate_action("Idle-loop", [1,13,25], idle),
+        "Walk-loop": animate_action("Walk-loop", [1,5,9,13,17], lambda f: gait(f,0.42)),
+        "Run-loop": animate_action("Run-loop", [1,4,7,10,13], lambda f: gait(f,0.72)),
+        "Punch": animate_action("Punch", [1,3,5,8], punch),
+    }
 
     bpy.ops.object.mode_set(mode="OBJECT")
-    # Export the armature and every bone-parented mesh object together.
+    # Export each action independently. The GLB merge step combines animation
+    # channels while preserving one shared character mesh and skeleton.
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm
     os.makedirs("assets/characters", exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=OUT, export_format="GLB",
-        use_selection=True, export_apply=True,
-        export_animations=True, export_nla_strips=True,
-        export_skins=True, export_yup=True
-    )
-    print("Exported", OUT)
+    for name, action in actions.items():
+        arm.animation_data.action = action
+        bpy.context.scene.frame_set(1)
+        slug = name.lower().replace("-", "_")
+        temp_path = f"assets/characters/.mumbai_player_{slug}.glb"
+        bpy.ops.export_scene.gltf(
+            filepath=temp_path, export_format="GLB",
+            use_selection=True, export_apply=True,
+            export_animations=True, export_nla_strips=False,
+            export_skins=True, export_yup=True
+        )
+        print("Exported animation", name, "to", temp_path)
 
 if __name__ == "__main__":
     import os
