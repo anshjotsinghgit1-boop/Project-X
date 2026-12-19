@@ -22,13 +22,17 @@ CRS_METRIC = "EPSG:32643"
 
 
 def clean_number(value, default=None):
+    """Parse an OSM numeric tag, treating missing, NaN and infinite values as absent."""
     try:
         if value is None:
             return default
         if isinstance(value, (list, tuple)):
+            if not value:
+                return default
             value = value[0]
-        return float(str(value).split(";")[0].replace(" m", "").strip())
-    except (TypeError, ValueError):
+        number = float(str(value).split(";")[0].replace(" m", "").strip())
+        return number if math.isfinite(number) else default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -249,11 +253,17 @@ def main():
                     continue
                 levels = clean_number(tags_row.get("building:levels"), None)
                 height = clean_number(tags_row.get("height"), None)
+                # OSM tags can be absent, malformed, NaN, infinite or non-positive.
+                if levels is not None and levels <= 0:
+                    levels = None
+                if height is not None and height <= 0:
+                    height = None
                 if height is None:
-                    height = (levels * 3.1) if levels else 9.3
+                    height = (levels * 3.1) if levels is not None else 9.3
                 height = max(3.0, min(height, 100.0))
+                safe_levels = max(1, min(30, round(levels))) if levels is not None else max(1, round(height/3.1))
                 item = {"footprint": ring, "height": round(height, 1),
-                        "levels": int(levels) if levels else max(1, round(height/3.1)),
+                        "levels": safe_levels,
                         "kind": str(tags_row.get("building", "yes"))}
                 cx, cy = poly.centroid.x-center.x, -(poly.centroid.y-center.y)
                 bucket(cx, cy)["buildings"].append(item)
