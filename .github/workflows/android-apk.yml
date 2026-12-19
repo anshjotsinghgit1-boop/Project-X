@@ -84,6 +84,10 @@ jobs:
           python3 fix_walk.py
           python3 build_walk.py
           python3 validate_character.py
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --background --python-exit-code 1 --python tools/generate_player_character.py
+          test -s assets/characters/mumbai_player.glb
 
       - name: Import project and reject script errors
         shell: bash
