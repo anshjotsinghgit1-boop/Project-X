@@ -17,6 +17,8 @@ var camera_yaw := 0.0
 var hud: Node
 var character_root: Node3D
 var character_animation_player: AnimationPlayer
+var character_skeleton: Skeleton3D
+var character_bone_indices: Dictionary = {}
 var walk_animation_name := ""
 var idle_animation_name := ""
 var run_animation_name := ""
@@ -166,8 +168,6 @@ func request_punch() -> void:
         return
     punch_timer = 0.32
     punch_cooldown = 0.55
-    if character_animation_player != null and punch_animation_name != "":
-        character_animation_player.play(punch_animation_name, 0.04)
     if city_world != null and city_world.has_method("react_to_punch"):
         var forward := Vector3(sin(rotation.y), 0.0, -cos(rotation.y))
         if city_world.react_to_punch(global_position, forward):
@@ -223,35 +223,26 @@ func _build_character() -> void:
     if model_bounds.size.y > 0.05:
         imported_character.position.y = -model_bounds.position.y
 
-    character_animation_player = _find_animation_player(imported_character)
-    if character_animation_player == null:
-        push_error("The animated GLB has no AnimationPlayer. Keeping the fallback capsule visible.")
+    character_skeleton = _find_skeleton(imported_character)
+    if character_skeleton == null:
+        push_error("Generated player GLB has no Skeleton3D.")
         imported_character.queue_free()
         return
 
+    var required_bones := [
+        "Chest", "Head",
+        "LeftUpperLeg", "LeftLowerLeg",
+        "RightUpperLeg", "RightLowerLeg",
+        "LeftUpperArm", "LeftLowerArm",
+        "RightUpperArm", "RightLowerArm"
+    ]
+    for bone_name in required_bones:
+        var bone_index := character_skeleton.find_bone(bone_name)
+        if bone_index >= 0:
+            character_bone_indices[bone_name] = bone_index
+
     if old_visual != null:
         old_visual.visible = false
-
-    for animation_name in character_animation_player.get_animation_list():
-        var clip := character_animation_player.get_animation(animation_name)
-        if clip == null:
-            continue
-        var normalized_name := animation_name.to_lower()
-        if normalized_name.contains("walk") or normalized_name.contains("run") or normalized_name.contains("idle"):
-            clip.loop_mode = Animation.LOOP_LINEAR
-        if normalized_name.contains("walk"):
-            walk_animation_name = animation_name
-        elif normalized_name.contains("run"):
-            run_animation_name = animation_name
-        elif normalized_name.contains("punch"):
-            punch_animation_name = animation_name
-        elif normalized_name.contains("idle"):
-            idle_animation_name = animation_name
-
-    if idle_animation_name != "":
-        character_animation_player.play(idle_animation_name)
-    elif walk_animation_name != "":
-        character_animation_player.play(walk_animation_name)
 
 func _get_visual_bounds(root: Node3D, current: Node) -> AABB:
     var result := AABB()
@@ -284,11 +275,11 @@ func _get_visual_bounds(root: Node3D, current: Node) -> AABB:
                 result = result.merge(child_bounds)
     return result
 
-func _find_animation_player(root: Node) -> AnimationPlayer:
-    if root is AnimationPlayer:
-        return root as AnimationPlayer
+func _find_skeleton(root: Node) -> Skeleton3D:
+    if root is Skeleton3D:
+        return root as Skeleton3D
     for child in root.get_children():
-        var found := _find_animation_player(child)
+        var found := _find_skeleton(child)
         if found != null:
             return found
     return null
@@ -301,36 +292,47 @@ func _get_walk_cycle_speed() -> float:
     # Safe fallback if the animated model cannot be loaded.
     return move_speed
 
-func _animate_character(_delta: float, horizontal_speed: float, sprinting: bool) -> void:
-    if character_animation_player == null:
+func _set_bone_rotation(bone_name: String, axis: Vector3, angle: float) -> void:
+    if character_skeleton == null or not character_bone_indices.has(bone_name):
+        return
+    var bone_index: int = character_bone_indices[bone_name]
+    character_skeleton.set_bone_pose_rotation(bone_index, Quaternion(axis, angle))
+
+func _animate_character(delta: float, horizontal_speed: float, sprinting: bool) -> void:
+    if character_skeleton == null:
         return
 
-    if punch_timer > 0.0 and punch_animation_name != "":
-        if character_animation_player.current_animation != punch_animation_name:
-            character_animation_player.play(punch_animation_name, 0.04)
-        character_animation_player.speed_scale = 1.0
-        return
+    animation_clock += delta
+    for bone_name in character_bone_indices.keys():
+        var bone_index: int = character_bone_indices[bone_name]
+        character_skeleton.set_bone_pose_rotation(bone_index, Quaternion.IDENTITY)
 
     var moving := horizontal_speed > 0.05
-    var target_animation := ""
-    if moving:
-        target_animation = run_animation_name if sprinting and run_animation_name != "" else walk_animation_name
-    else:
-        target_animation = idle_animation_name
-    if target_animation == "" and not moving and walk_animation_name != "":
-        target_animation = walk_animation_name
-        if character_animation_player.current_animation != target_animation:
-            character_animation_player.play(target_animation, 0.12)
-        character_animation_player.speed_scale = 0.0
-        return
-    if target_animation == "":
-        return
-
-    if character_animation_player.current_animation != target_animation:
-        character_animation_player.play(target_animation, 0.12)
+    var intensity := clampf(horizontal_speed / (sprint_speed if sprinting else move_speed), 0.0, 1.0)
+    var phase := animation_clock * (10.0 if sprinting else 7.0)
+    var breath := sin(animation_clock * 2.2) * 0.018
+    _set_bone_rotation("Chest", Vector3.FORWARD, breath)
+    _set_bone_rotation("Head", Vector3.UP, sin(animation_clock * 1.1) * 0.012)
 
     if moving:
-        var base_speed := maxf(_get_walk_cycle_speed(), 0.05)
-        character_animation_player.speed_scale = clampf(horizontal_speed / base_speed, 0.05, 2.0)
-    else:
-        character_animation_player.speed_scale = 1.0
+        var amplitude := 0.70 if sprinting else 0.42
+        var swing := sin(phase) * amplitude * intensity
+        _set_bone_rotation("LeftUpperLeg", Vector3.RIGHT, swing)
+        _set_bone_rotation("RightUpperLeg", Vector3.RIGHT, -swing)
+        _set_bone_rotation("LeftLowerLeg", Vector3.RIGHT, maxf(0.0, -swing) * 0.58)
+        _set_bone_rotation("RightLowerLeg", Vector3.RIGHT, maxf(0.0, swing) * 0.58)
+        _set_bone_rotation("LeftUpperArm", Vector3.RIGHT, -swing * 0.72)
+        _set_bone_rotation("RightUpperArm", Vector3.RIGHT, swing * 0.72)
+        _set_bone_rotation("LeftLowerArm", Vector3.RIGHT, -0.10)
+        _set_bone_rotation("RightLowerArm", Vector3.RIGHT, -0.10)
+
+    if punch_timer > 0.0:
+        # A brief stylized game pose, with no realistic combat choreography.
+        var punch_progress := 1.0 - punch_timer / 0.32
+        var punch_strength := sin(clampf(punch_progress, 0.0, 1.0) * PI)
+        _set_bone_rotation("Chest", Vector3.FORWARD, -0.06 * punch_strength)
+        _set_bone_rotation("RightUpperArm", Vector3.RIGHT, -0.95 * punch_strength - 0.12)
+        _set_bone_rotation("RightUpperArm", Vector3.FORWARD, -0.22 * punch_strength)
+        _set_bone_rotation("RightLowerArm", Vector3.RIGHT, -0.72 * punch_strength)
+        _set_bone_rotation("LeftUpperArm", Vector3.RIGHT, -0.28)
+        _set_bone_rotation("LeftLowerArm", Vector3.RIGHT, -0.48)
