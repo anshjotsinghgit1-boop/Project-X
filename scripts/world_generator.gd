@@ -734,13 +734,13 @@ func _person(pos: Vector3, direction: Vector3) -> void:
     pedestrians.append(person)
 
     # Use the same custom GLB as the player for every pedestrian.
-    var character_scene := load("res://assets/characters/71093_walk_test.glb") as PackedScene
+    var character_scene := load("res://assets/characters/mumbai_player.glb") as PackedScene
     if character_scene != null:
         var character := character_scene.instantiate() as Node3D
         if character != null:
             character.name = "PedestrianCharacter"
-            character.position = Vector3(0.0, -0.25, 0.0)
-            character.scale = Vector3.ONE * 1.7
+            character.position = Vector3.ZERO
+            character.scale = Vector3.ONE
             person.add_child(character)
             var anim := _find_character_animation_player(character)
             if anim != null:
