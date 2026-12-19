@@ -212,7 +212,7 @@ func _build_character() -> void:
 
     imported_character.name = "ImportedCharacter"
     # Adjust scale and offset after checking the model in-game.
-    imported_character.scale = Vector3.ONE * 1.7
+    imported_character.scale = Vector3.ONE
     imported_character.rotation.y = model_forward_yaw_offset
     imported_character.position = Vector3.ZERO
     character_root.add_child(imported_character)
