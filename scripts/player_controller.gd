@@ -215,7 +215,6 @@ func _build_character() -> void:
     if character_animation_player == null:
         push_error("The animated GLB has no AnimationPlayer. Keeping the fallback capsule visible.")
         imported_character.queue_free()
-        character_root = null
         return
 
     if old_visual != null:
