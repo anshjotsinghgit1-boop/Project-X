@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   build-android:
+    if: github.ref == 'refs/heads/main'
     # Requires a persistent Windows runner with UE 5.4 and Android SDK/NDK installed.
     runs-on: [self-hosted, Windows, X64, unreal-5-4, android]
     timeout-minutes: 360
@@ -26,6 +27,8 @@ jobs:
     steps:
       - name: Checkout Project-X
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Validate Unreal installation
         shell: pwsh
