@@ -1,0 +1,59 @@
+name: Project-X Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_configuration:
+        description: Unreal build configuration
+        required: true
+        type: choice
+        options:
+          - Development
+          - Shipping
+        default: Development
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    # Requires a persistent Windows runner with UE 5.4 and Android SDK/NDK installed.
+    runs-on: [self-hosted, Windows, X64, unreal-5-4, android]
+    timeout-minutes: 360
+    env:
+      UE_ROOT: ${{ vars.UE_ROOT }}
+      BUILD_CONFIGURATION: ${{ inputs.build_configuration }}
+    steps:
+      - name: Checkout Project-X
+        uses: actions/checkout@v4
+
+      - name: Validate Unreal installation
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UE_ROOT)) {
+            throw "Set the repository Actions variable UE_ROOT to the Unreal Engine 5.4 installation directory."
+          }
+          $uat = Join-Path $env:UE_ROOT "Engine\Build\BatchFiles\RunUAT.bat"
+          if (!(Test-Path $uat)) {
+            throw "RunUAT.bat was not found at $uat. Install UE 5.4 on this runner and set UE_ROOT correctly."
+          }
+          "RUN_UAT=$uat" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Package Android APK
+        shell: pwsh
+        run: |
+          $project = Join-Path $env:GITHUB_WORKSPACE "ProjectX.uproject"
+          $output = Join-Path $env:GITHUB_WORKSPACE "Artifacts\Android"
+          New-Item -ItemType Directory -Force -Path $output | Out-Null
+          & $env:RUN_UAT BuildCookRun "-project=$project" -noP4 -platform=Android "-clientconfig=$env:BUILD_CONFIGURATION" -build -cook -stage -pak -archive "-archivedirectory=$output" -utf8output
+          if ($LASTEXITCODE -ne 0) {
+            throw "Unreal Android packaging failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Project-X-Android-${{ inputs.build_configuration }}
+          path: Artifacts/Android/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
