@@ -33,7 +33,7 @@ me=bpy.data.meshes.new("Rolling terrain"); me.from_pydata(v,[],f); me.materials.
 terrain=bpy.data.objects.new("Terrain | rolling meadow",me); bpy.context.collection.objects.link(terrain)
 for p in me.polygons:p.use_smooth=True
 
-# Thick meadow: 90,000 clumps, each with two crossed blades.
+# Dense mobile meadow: 125,000 crossed grass clumps (250,000 blades).
 gv=[]; gf=[]; mi=[]
 for _ in range(125000):
  x=random.uniform(-49,49); y=random.uniform(-49,49); z=height(x,y)+.015
