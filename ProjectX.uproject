@@ -1,9 +1,0 @@
-{
-  "FileVersion": 3,
-  "EngineAssociation": "5.4",
-  "Category": "Games",
-  "Description": "Project-X mobile third-person lobby prototype",
-  "Modules": [
-    { "Name": "ProjectX", "Type": "Runtime", "LoadingPhase": "Default" }
-  ]
-}
