@@ -52,18 +52,18 @@ func _create_mobile_controls() -> void:
         joystick.anchor_top = 1.0
         joystick.anchor_right = 0.0
         joystick.anchor_bottom = 1.0
-        joystick.offset_left = 30.0
-        joystick.offset_top = -210.0
-        joystick.offset_right = 210.0
-        joystick.offset_bottom = -30.0
+        joystick.offset_left = 28.0
+        joystick.offset_top = -258.0
+        joystick.offset_right = 258.0
+        joystick.offset_bottom = -28.0
         ui.add_child(joystick)
         joystick.vector_changed.connect(_on_joystick_changed)
 
-    var jump_button := _make_action_button("JUMP", Vector2(-116, -190), Vector2(92, 72))
+    var jump_button := _make_action_button("JUMP", Vector2(-142, -218), Vector2(116, 90))
     ui.add_child(jump_button)
     jump_button.button_down.connect(_jump)
 
-    var sprint_button := _make_action_button("SPRINT", Vector2(-220, -105), Vector2(92, 64))
+    var sprint_button := _make_action_button("SPRINT", Vector2(-270, -126), Vector2(116, 78))
     ui.add_child(sprint_button)
     sprint_button.button_down.connect(func(): _sprinting = true)
     sprint_button.button_up.connect(func(): _sprinting = false)
@@ -81,7 +81,7 @@ func _make_action_button(caption: String, offset: Vector2, button_size: Vector2)
     button.offset_top = offset.y
     button.offset_right = offset.x + button_size.x
     button.offset_bottom = offset.y + button_size.y
-    button.add_theme_font_size_override("font_size", 17)
+    button.add_theme_font_size_override("font_size", 20)
     return button
 
 func _on_joystick_changed(value: Vector2) -> void:
