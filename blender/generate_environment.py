@@ -46,6 +46,42 @@ grass_mats = [
     make_material("Grass | meadow blades", (0.075, 0.19, 0.025), 0.9),
     make_material("Grass | sunlit blades", (0.16, 0.27, 0.045), 0.9),
 ]
+
+# A packed, image-based bark texture is used because procedural Blender nodes
+# are not reliably represented by the glTF mobile runtime material format.
+def make_bark_texture():
+    size = 512
+    image = bpy.data.images.new("Bark | hand-generated vertical grain", width=size, height=size, alpha=True)
+    pixels = []
+    for py in range(size):
+        v = py / size
+        for px in range(size):
+            u = px / size
+            grain = (math.sin(u * 175.0 + math.sin(v * 31.0) * 2.0) * 0.5 +
+                     math.sin(u * 391.0 + math.sin(v * 17.0) * 1.7) * 0.22 +
+                     math.sin(u * 47.0 + math.sin(v * 53.0)) * 0.28)
+            fissure = max(0.0, math.sin(u * 93.0 + math.sin(v * 21.0) * 2.5) - 0.72)
+            fleck = random.uniform(-0.055, 0.055)
+            value = grain * 0.075 - fissure * 0.22 + fleck
+            r = max(0.018, min(0.34, 0.17 + value))
+            g = max(0.009, min(0.19, 0.075 + value * 0.58))
+            b = max(0.004, min(0.11, 0.035 + value * 0.31))
+            pixels.extend((r, g, b, 1.0))
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    for material in bark_mats:
+        nodes = material.node_tree.nodes
+        links = material.node_tree.links
+        shader = nodes.get("Principled BSDF")
+        tex = nodes.new("ShaderNodeTexImage")
+        tex.name = "Packed bark grain"
+        tex.image = image
+        tex.interpolation = "Linear"
+        links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+        shader.inputs["Roughness"].default_value = 0.94
+    return image
+
+bark_texture = make_bark_texture()
 stone_mat = make_material("Mountain | weathered stone", (0.22, 0.235, 0.21), 0.98)
 skin = make_material("Character | skin", (0.58, 0.36, 0.23))
 shirt = make_material("Character | shirt", (0.10, 0.19, 0.29))
@@ -115,7 +151,7 @@ grass_object = bpy.data.objects.new("Grass | dense 3D central meadow", grass_mes
 bpy.context.collection.objects.link(grass_object)
 
 # Accumulate tree geometry into a small number of meshes to limit draw calls.
-trunk_vertices, trunk_faces, trunk_material_ids = [], [], []
+trunk_vertices, trunk_faces, trunk_material_ids, trunk_uv_faces = [], [], [], []
 foliage_vertices, foliage_faces, foliage_material_ids = [], [], []
 
 def add_tapered_limb(start, end, radius_start, radius_end, material_id, sides=7):
@@ -139,9 +175,12 @@ def add_tapered_limb(start, end, radius_start, radius_end, material_id, sides=7)
         nxt = (side + 1) % sides
         trunk_faces.append((base + side, base + nxt, base + sides + nxt, base + sides + side))
         trunk_material_ids.append(material_id)
+        trunk_uv_faces.append(((side / sides, 0.0), ((side + 1) / sides, 0.0),
+                               ((side + 1) / sides, 1.0), (side / sides, 1.0)))
 
 def add_leaf(center, direction, size, material_id):
-    # Curved, pointed leaf surface with a raised central vein silhouette.
+    # A cupped, pointed leaf with a raised midrib. One surface is sufficient:
+    # the glTF material is exported double-sided for viewing from either side.
     c = Vector(center)
     d = Vector(direction).normalized()
     side = d.cross(Vector((0, 0, 1)))
@@ -149,27 +188,21 @@ def add_leaf(center, direction, size, material_id):
         side = d.cross(Vector((0, 1, 0)))
     side.normalize()
     length = size
-    width = size * random.uniform(0.24, 0.39)
-    points = [
-        c - d * length * 0.50,
-        c - d * length * 0.20 + side * width * 0.72,
-        c + d * length * 0.12 + side * width,
-        c + d * length * 0.50,
-        c + d * length * 0.12 - side * width,
-        c - d * length * 0.20 - side * width * 0.72,
-    ]
-    # Slightly lift the centre to avoid perfectly flat paper-like leaves.
-    points[2] += Vector((0, 0, size * 0.045))
-    points[4] += Vector((0, 0, size * 0.045))
+    width = size * random.uniform(0.25, 0.40)
+    p0 = c - d * length * 0.50
+    p1 = c - d * length * 0.18 + side * width * 0.72
+    p2 = c + d * length * 0.12 + side * width
+    p3 = c + d * length * 0.50
+    p4 = c + d * length * 0.12 - side * width
+    p5 = c - d * length * 0.18 - side * width * 0.72
+    ridge = c + d * length * 0.04 + Vector((0, 0, size * 0.13))
+    points = [p0, p1, p2, p3, p4, p5, ridge]
     base = len(foliage_vertices)
     foliage_vertices.extend(tuple(p) for p in points)
-    # Triangulate the leaf surface explicitly. This avoids exporter warnings
-    # from overlapping front/back n-gons and keeps each leaf GLB-safe.
-    triangles = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
+    triangles = [(0, 1, 6), (1, 2, 6), (2, 3, 6),
+                 (3, 4, 6), (4, 5, 6), (5, 0, 6)]
     for tri in triangles:
         foliage_faces.append(tuple(base + i for i in tri))
-        foliage_material_ids.append(material_id)
-        foliage_faces.append(tuple(base + i for i in reversed(tri)))
         foliage_material_ids.append(material_id)
 
 def make_tree(x, y, scale, species, detailed):
@@ -261,19 +294,33 @@ def make_tree(x, y, scale, species, detailed):
 
 # Tree distribution spans the complete 10 km map. Detailed trees are concentrated
 # within the main playable region; distant trees use fewer branches and leaves.
-TREE_COUNT = 220
-for index in range(TREE_COUNT):
-    x = random.uniform(-HALF + 120, HALF - 120)
-    y = random.uniform(-HALF + 120, HALF - 120)
-    distance = math.sqrt(x * x + y * y)
-    if distance < 220:
-        continue  # keep the player spawn clear
-    detailed = distance < 1800 and random.random() < 0.72
-    species = random.randrange(3)
-    scale = random.uniform(0.9, 1.45) if detailed else random.uniform(0.75, 1.3)
+# Purposeful distance bands: a real grove around the player, a broad middle
+# forest, and a lighter distant tree population across the entire 10 km map.
+# This fixes the previous uniform-random bug that left the spawn almost empty.
+tree_specs = []
+def scatter_ring(count, min_radius, max_radius, detailed, scale_min, scale_max):
+    for _ in range(count):
+        angle = random.random() * math.tau
+        radius = math.sqrt(random.uniform(min_radius * min_radius, max_radius * max_radius))
+        x = math.cos(angle) * radius
+        y = math.sin(angle) * radius
+        tree_specs.append((x, y, random.uniform(scale_min, scale_max),
+                           random.randrange(3), detailed))
+
+scatter_ring(115, 260, 1150, True, 1.05, 1.65)
+scatter_ring(260, 1150, 3100, False, 0.95, 1.55)
+for _ in range(650):
+    x = random.uniform(-HALF + 100, HALF - 100)
+    y = random.uniform(-HALF + 100, HALF - 100)
+    distance = math.hypot(x, y)
+    if distance < 2800:
+        continue
+    tree_specs.append((x, y, random.uniform(0.85, 1.45), random.randrange(3), False))
+
+for x, y, scale, species, detailed in tree_specs:
     make_tree(x, y, scale, species, detailed)
 
-def create_mesh_object(name, vertices, faces, materials, indices=None):
+def create_mesh_object(name, vertices, faces, materials, indices=None, uv_faces=None):
     data = bpy.data.meshes.new(name + " mesh")
     data.from_pydata(vertices, [], faces)
     for material in materials:
@@ -281,6 +328,11 @@ def create_mesh_object(name, vertices, faces, materials, indices=None):
     if indices:
         for polygon, index in zip(data.polygons, indices):
             polygon.material_index = index
+    if uv_faces:
+        uv_layer = data.uv_layers.new(name="Bark grain UV")
+        for polygon, uv_coords in zip(data.polygons, uv_faces):
+            for loop_index, uv in zip(polygon.loop_indices, uv_coords):
+                uv_layer.data[loop_index].uv = uv
     obj = bpy.data.objects.new(name, data)
     bpy.context.collection.objects.link(obj)
     for polygon in data.polygons:
@@ -288,7 +340,7 @@ def create_mesh_object(name, vertices, faces, materials, indices=None):
     return obj
 
 create_mesh_object("Trees | detailed branching trunks and roots",
-                   trunk_vertices, trunk_faces, bark_mats, trunk_material_ids)
+                   trunk_vertices, trunk_faces, bark_mats, trunk_material_ids, trunk_uv_faces)
 create_mesh_object("Trees | individual natural leaf geometry",
                    foliage_vertices, foliage_faces, leaf_mats, foliage_material_ids)
 
@@ -347,4 +399,4 @@ bpy.context.view_layer.objects.active = terrain
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "environment.glb"),
                           export_format="GLB", use_selection=True)
 
-print("Generated 10 km x 10 km world, 220 distributed trees with detailed branching and individual leaves, and 100,000 grass clumps near spawn.")
+print("Generated 10 km x 10 km world; 1,025 trees across three distance bands; 115 hero trees with detailed branching, roots, individual cupped leaves and packed bark grain; 100,000 grass clumps near spawn.")
