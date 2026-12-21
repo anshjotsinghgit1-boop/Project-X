@@ -98,3 +98,5 @@ for o in bpy.context.scene.objects:
 bpy.context.view_layer.objects.active=terrain
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"environment.glb"),export_format="GLB",use_selection=True)
 print("Blender assets generated.")
+
+# Asset generator revision: first environment prototype.
