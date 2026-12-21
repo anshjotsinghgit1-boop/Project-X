@@ -1,4 +1,5 @@
 name: Build Android APK
+# Re-run Android export after regenerated Blender assets.
 # Rebuild APK whenever this workflow is updated, including manual recovery builds.
 
 on:
