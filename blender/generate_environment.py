@@ -98,6 +98,19 @@ for _ in range(58):
     x=random.uniform(-47,47); y=random.uniform(-44,44)
     if abs(x)>8 or abs(y)>8: tree(x,y,random.uniform(.85,1.65))
 
+# Merge tree parts by material group to keep mobile draw calls manageable.
+for prefixes, merged_name in [
+    (("Tree | tapered trunk", "Tree | upper trunk", "Tree | branch"), "Trees | combined bark"),
+    (("Tree | leaf canopy",), "Trees | combined foliage")
+]:
+    parts=[o for o in bpy.context.scene.objects if any(o.name.startswith(prefix) for prefix in prefixes)]
+    if parts:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in parts: obj.select_set(True)
+        bpy.context.view_layer.objects.active=parts[0]
+        bpy.ops.object.join()
+        bpy.context.object.name=merged_name
+
 def ball(name,loc,scale,material):
  bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=1,location=loc)
  o=bpy.context.object; o.name=name; o.scale=scale; o.data.materials.append(material)
