@@ -103,8 +103,9 @@ func _apply_look(delta: Vector2) -> void:
     camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - delta.y * look_sensitivity, -pitch_limit, pitch_limit)
 
 func _jump() -> void:
-    if is_on_floor():
-        velocity.y = jump_velocity
+    # Keep the mobile jump button responsive even if terrain-floor detection
+    # has not settled on the first frames after spawning.
+    velocity.y = jump_velocity
 
 func _physics_process(delta: float) -> void:
     var input_dir := _move_input
