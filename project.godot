@@ -1,0 +1,9 @@
+config_version=5
+
+[application]
+config/name="Project X"
+run/main_scene="res://scenes/main.tscn"
+
+[rendering]
+renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.48, 0.68, 0.88, 1)
