@@ -178,7 +178,7 @@ def add_tapered_limb(start, end, radius_start, radius_end, material_id, sides=7)
         trunk_uv_faces.append(((side / sides, 0.0), ((side + 1) / sides, 0.0),
                                ((side + 1) / sides, 1.0), (side / sides, 1.0)))
 
-def add_leaf(center, direction, size, material_id):
+def add_leaf(center, direction, size, material_id, leaf_style=0):
     # A cupped, pointed leaf with a raised midrib. One surface is sufficient:
     # the glTF material is exported double-sided for viewing from either side.
     c = Vector(center)
@@ -188,7 +188,7 @@ def add_leaf(center, direction, size, material_id):
         side = d.cross(Vector((0, 1, 0)))
     side.normalize()
     length = size
-    width = size * random.uniform(0.25, 0.40)
+    width = size * (random.uniform(0.075, 0.14) if leaf_style == 1 else random.uniform(0.25, 0.40))
     p0 = c - d * length * 0.50
     p1 = c - d * length * 0.18 + side * width * 0.72
     p2 = c + d * length * 0.12 + side * width
@@ -207,7 +207,7 @@ def add_leaf(center, direction, size, material_id):
 
 def make_tree(x, y, scale, species, detailed):
     ground_z = terrain_height(x, y)
-    height = scale * random.uniform(7.2, 9.2)
+    height = scale * random.uniform(8.2, 10.4) * (1.20 if species == 1 else 1.0)
     bark_id = species % len(bark_mats)
     # A subtly wandering trunk, with a broad root flare.
     lean_x, lean_y = random.uniform(-0.055, 0.055), random.uniform(-0.055, 0.055)
@@ -238,8 +238,9 @@ def make_tree(x, y, scale, species, detailed):
         angle = math.tau * branch_index / primary_count + random.uniform(-0.32, 0.32)
         fraction = random.uniform(0.43, 0.84)
         start = points[0].lerp(points[3], fraction)
-        reach = scale * random.uniform(1.05, 1.85)
-        rise = scale * random.uniform(0.45, 1.15)
+        spread = (1.35 if species == 0 else (0.82 if species == 1 else 1.75))
+        reach = scale * random.uniform(1.05, 1.85) * spread
+        rise = scale * random.uniform(0.45, 1.15) * (1.45 if species == 1 else (0.72 if species == 2 else 1.0))
         end = start + Vector((math.cos(angle) * reach, math.sin(angle) * reach, rise))
         add_tapered_limb(start, end, base_radius * random.uniform(0.25, 0.38),
                          base_radius * 0.07, bark_id, 7)
@@ -248,7 +249,7 @@ def make_tree(x, y, scale, species, detailed):
         for fork in range(fork_count):
             fork_angle = angle + random.uniform(-1.05, 1.05)
             fork_start = start.lerp(end, random.uniform(0.48, 0.88))
-            fork_length = scale * random.uniform(0.65, 1.12)
+            fork_length = scale * random.uniform(0.65, 1.12) * spread
             fork_end = fork_start + Vector((math.cos(fork_angle) * fork_length,
                                             math.sin(fork_angle) * fork_length,
                                             scale * random.uniform(0.35, 0.85)))
@@ -276,9 +277,9 @@ def make_tree(x, y, scale, species, detailed):
                              random.uniform(-0.32, 0.32) * scale,
                              random.uniform(-0.18, 0.34) * scale))
             leaf_center = tip + offset
-            leaf_size = scale * random.uniform(0.12, 0.23)
+            leaf_size = scale * random.uniform(0.18, 0.30) if species == 1 else scale * random.uniform(0.12, 0.23)
             color_id = random.choices([0, 1, 2, 3], weights=[20, 48, 25, 7])[0]
-            add_leaf(leaf_center, direction, leaf_size, color_id)
+            add_leaf(leaf_center, direction, leaf_size, color_id, 1 if species == 1 else 0)
 
     # Small interior foliage fills gaps while preserving an uneven crown silhouette.
     if detailed:
@@ -290,7 +291,7 @@ def make_tree(x, y, scale, species, detailed):
                              ground_z + height * random.uniform(0.58, 1.05)))
             direction = Vector((math.cos(angle), math.sin(angle), random.uniform(-0.1, 0.8)))
             add_leaf(center, direction, scale * random.uniform(0.12, 0.20),
-                     random.choices([0, 1, 2, 3], weights=[18, 48, 27, 7])[0])
+                     random.choices([0, 1, 2, 3], weights=[18, 48, 27, 7])[0], 1 if species == 1 else 0)
 
 # Tree distribution spans the complete 10 km map. Detailed trees are concentrated
 # within the main playable region; distant trees use fewer branches and leaves.
