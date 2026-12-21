@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Install official Blender
         run: |
           BLENDER_VERSION="5.0.1"
@@ -22,11 +24,10 @@ jobs:
           tar -xf blender.tar.xz
           echo "$PWD/blender-${BLENDER_VERSION}-linux-x64" >> "$GITHUB_PATH"
       - name: Verify Blender GLB exporter dependencies
-        run: blender -b --python-expr "import bpy, numpy; print('Blender', bpy.app.version_string, '| NumPy', numpy.__version__)"
+        run: blender --background --python-expr "import bpy, numpy; print('Blender exporter dependencies OK')"
       - name: Generate GLB assets
         run: |
-          mkdir -p assets
-          blender -b -t 2 --python blender/generate_environment.py
+          blender --background --python blender/generate_environment.py
           test -s assets/environment.glb
           test -s assets/character.glb
           ls -lh assets/*.glb
@@ -39,5 +40,6 @@ jobs:
             echo "No asset changes."
           else
             git commit -m "Generate Blender environment and character assets"
-            git push
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi
