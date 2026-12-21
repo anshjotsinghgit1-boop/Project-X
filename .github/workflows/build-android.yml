@@ -44,14 +44,20 @@ jobs:
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+          test -d "$ANDROID_HOME/platform-tools"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+          test -d "$JAVA_HOME"
       - name: Import and validate Godot project
         run: godot --headless --editor --path . --quit
       - name: Export APK
-        run: godot --headless --path . --export-debug "Android" ProjectX.apk
+        run: godot --headless --verbose --path . --export-debug "Android" ProjectX.apk
+      - name: Verify APK
+        run: test -s ProjectX.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Project-X-Android-APK
