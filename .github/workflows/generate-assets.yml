@@ -36,6 +36,9 @@ jobs:
           test -s assets/environment.glb
           test -s assets/character.glb
           ls -lh assets/*.glb
+          # Keep each committed binary safely below GitHub's 100 MB hard limit.
+          test "$(stat -c%s assets/environment.glb)" -lt 94371840
+          test "$(stat -c%s assets/character.glb)" -lt 94371840
       - name: Commit generated assets without binary rebase conflicts
         run: |
           set -euo pipefail
