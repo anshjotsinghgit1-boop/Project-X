@@ -163,9 +163,14 @@ def add_leaf(center, direction, size, material_id):
     points[4] += Vector((0, 0, size * 0.045))
     base = len(foliage_vertices)
     foliage_vertices.extend(tuple(p) for p in points)
-    foliage_faces.append(tuple(base + i for i in range(6)))
-    foliage_faces.append(tuple(base + i for i in reversed(range(6))))
-    foliage_material_ids.extend([material_id, material_id])
+    # Triangulate the leaf surface explicitly. This avoids exporter warnings
+    # from overlapping front/back n-gons and keeps each leaf GLB-safe.
+    triangles = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
+    for tri in triangles:
+        foliage_faces.append(tuple(base + i for i in tri))
+        foliage_material_ids.append(material_id)
+        foliage_faces.append(tuple(base + i for i in reversed(tri)))
+        foliage_material_ids.append(material_id)
 
 def make_tree(x, y, scale, species, detailed):
     ground_z = terrain_height(x, y)
