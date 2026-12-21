@@ -7,6 +7,11 @@ on:
       - 'blender/**'
       - '.github/workflows/generate-assets.yml'
 
+# Prevent two asset generators from racing to update binary GLB files on main.
+concurrency:
+  group: project-x-generate-assets-main
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -31,15 +36,32 @@ jobs:
           test -s assets/environment.glb
           test -s assets/character.glb
           ls -lh assets/*.glb
-      - name: Commit generated assets
+      - name: Commit generated assets without binary rebase conflicts
         run: |
+          set -euo pipefail
+          mkdir -p /tmp/project-x-generated-assets
+          cp assets/environment.glb assets/character.glb /tmp/project-x-generated-assets/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/environment.glb assets/character.glb
-          if git diff --cached --quiet; then
-            echo "No asset changes."
-          else
+
+          # Rebase is deliberately avoided: GLB files are binary and cannot be merged.
+          # Refresh main, restore our freshly generated files, and retry if main moves.
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/project-x-generated-assets/environment.glb assets/environment.glb
+            cp /tmp/project-x-generated-assets/character.glb assets/character.glb
+            git add assets/environment.glb assets/character.glb
+            if git diff --cached --quiet; then
+              echo "Generated assets already match main."
+              exit 0
+            fi
             git commit -m "Generate Blender environment and character assets"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
+            if git push origin HEAD:main; then
+              echo "Generated assets pushed successfully."
+              exit 0
+            fi
+            echo "main changed during push; retrying with latest main (attempt $attempt)."
+          done
+          echo "Could not push generated assets after 5 attempts."
+          exit 1
