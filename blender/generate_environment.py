@@ -10,7 +10,17 @@ def mat(name,color,rough=0.86):
  m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
  p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*color,1); p.inputs["Roughness"].default_value=rough
  return m
-soil=mat("Rich meadow soil",(0.16,.105,.055))
+soil=mat("Procedural grassland ground",(.055,.16,.035))
+# Layered noise gives the entire 10 km terrain a grass-like green ground texture.
+nt=soil.node_tree
+bs=nt.nodes.get("Principled BSDF")
+noise=nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=48.0; noise.inputs["Detail"].default_value=4.0; noise.inputs["Roughness"].default_value=.78
+ramp=nt.nodes.new("ShaderNodeValToRGB")
+ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(.018,.065,.012,1)
+ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(.12,.25,.035,1)
+mid=ramp.color_ramp.elements.new(.5); mid.color=(.045,.14,.022,1)
+nt.links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"],bs.inputs["Base Color"])
+bs.inputs["Roughness"].default_value=.96
 grass=[mat("Grass deep",(.025,.12,.025)),mat("Grass meadow",(.07,.22,.035)),mat("Grass sunlit",(.18,.31,.055))]
 bark=mat("Tree bark",(.13,.07,.035))
 leaves=[mat("Foliage dark",(.025,.13,.035)),mat("Foliage green",(.06,.23,.05)),mat("Foliage light",(.14,.31,.07))]
@@ -18,10 +28,10 @@ stone=mat("Mountain stone",(.24,.27,.25))
 skin=mat("Character skin",(.58,.36,.23)); shirt=mat("Character shirt",(.10,.19,.29)); pants=mat("Character trousers",(.07,.08,.10)); shoes=mat("Character shoes",(.02,.02,.02))
 
 def height(x,y):
- return .72*math.sin(x*.055)*math.cos(y*.047)+.38*math.sin(y*.10+x*.03)+.18*math.cos(x*.13-y*.08)
+ return 18.0*math.sin(x*.00055)*math.cos(y*.00047)+9.0*math.sin(y*.0010+x*.0003)+4.0*math.cos(x*.0013-y*.0008)
 
 # Rolling terrain surface.
-N=121; S=100; v=[]; f=[]
+N=301; S=10000; v=[]; f=[]
 for j in range(N):
  y=-S/2+S*j/(N-1)
  for i in range(N):
@@ -36,7 +46,7 @@ for p in me.polygons:p.use_smooth=True
 # Dense mobile meadow: 125,000 crossed grass clumps (250,000 blades).
 gv=[]; gf=[]; mi=[]
 for _ in range(125000):
- x=random.uniform(-49,49); y=random.uniform(-49,49); z=height(x,y)+.015
+ x=random.uniform(-150,150); y=random.uniform(-150,150); z=height(x,y)+.015
  for plane in range(2):
   a=random.random()*math.tau if plane==0 else a+math.pi*.5
   h=random.uniform(.38,.86); w=random.uniform(.025,.055)
@@ -53,11 +63,11 @@ go=bpy.data.objects.new("Grass | thick crossed meadow",gm); bpy.context.collecti
 # Distant irregular mountain ridge.
 mv=[]; mf=[]; rings=18; seg=96
 for r in range(rings):
- t=r/(rings-1); rad=5+22*t
+ t=r/(rings-1); rad=80+420*t
  for i in range(seg):
   a=math.tau*i/seg; peak=1+.12*math.sin(a*5)+.07*math.sin(a*11)
   x=rad*math.cos(a); y=rad*math.sin(a)+57
-  mv.append((x,y,height(x,y)+t*13*peak))
+  mv.append((x,y,height(x,y)+t*260*peak))
 for r in range(rings-1):
  for i in range(seg):
   a=r*seg+i; b=r*seg+(i+1)%seg; mf.append((a,b,b+seg,a+seg))
@@ -94,9 +104,10 @@ def tree(x,y,s):
         o.data.materials.append(random.choice(leaves))
         for face in o.data.polygons:face.use_smooth=True
 
-for _ in range(58):
-    x=random.uniform(-47,47); y=random.uniform(-44,44)
-    if abs(x)>8 or abs(y)>8: tree(x,y,random.uniform(.85,1.65))
+# Fewer, much taller trees with broad crowns, placed across the playable landscape.
+for _ in range(24):
+    x=random.uniform(-1800,1800); y=random.uniform(-1800,1800)
+    if abs(x)>220 or abs(y)>220: tree(x,y,random.uniform(3.0,5.0))
 
 # Merge tree parts by material group to keep mobile draw calls manageable.
 for prefixes, merged_name in [
@@ -133,4 +144,4 @@ for o in bpy.context.scene.objects:
  if not o.name.startswith("Character"):o.select_set(True)
 bpy.context.view_layer.objects.active=terrain
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"environment.glb"),export_format="GLB",use_selection=True)
-print("Generated environment and character with 125,000 crossed grass clumps.")
+print("Generated 10 km x 10 km grassland, 125,000 near-field grass clumps, and 24 large trees.")
