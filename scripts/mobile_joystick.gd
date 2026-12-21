@@ -40,8 +40,8 @@ func _gui_input(event: InputEvent) -> void:
         _update_stick(event.position)
         accept_event()
 
-func _update_stick(viewport_position: Vector2) -> void:
-    var local_position := get_global_transform_with_canvas().affine_inverse() * viewport_position
+func _update_stick(local_position: Vector2) -> void:
+    # GUI input positions are already local to this Control.
     var offset := local_position - size * 0.5
     if offset.length() > _radius:
         offset = offset.normalized() * _radius
