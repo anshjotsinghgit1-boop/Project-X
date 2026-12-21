@@ -30,6 +30,38 @@ def make_material(name, color, roughness=0.85):
 
 # Natural, restrained palette. Keep the base colours readable in Godot's GLB import.
 ground_mat = make_material("Meadow | natural green earth", (0.075, 0.145, 0.045), 0.96)
+
+# Packed mottled meadow texture: the entire 10 km terrain receives natural
+# colour variation, not one flat green material.
+def make_meadow_texture():
+    size = 512
+    image = bpy.data.images.new("Meadow | mottled grassland albedo", width=size, height=size, alpha=True)
+    pixels = []
+    for py in range(size):
+        v = py / size
+        for px in range(size):
+            u = px / size
+            broad = math.sin(u * 19.0 + math.sin(v * 11.0) * 1.7) * math.cos(v * 17.0)
+            medium = math.sin(u * 83.0 + math.cos(v * 61.0)) * math.sin(v * 97.0)
+            fine = random.uniform(-1.0, 1.0)
+            patch = broad * 0.025 + medium * 0.012 + fine * 0.009
+            r = max(0.025, min(0.20, 0.075 + patch * 0.72))
+            g = max(0.055, min(0.28, 0.145 + patch))
+            b = max(0.012, min(0.10, 0.045 + patch * 0.28))
+            pixels.extend((r, g, b, 1.0))
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    nodes = ground_mat.node_tree.nodes
+    links = ground_mat.node_tree.links
+    shader = nodes.get("Principled BSDF")
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.name = "Packed meadow colour variation"
+    tex.image = image
+    links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    shader.inputs["Roughness"].default_value = 0.98
+    return image
+
+meadow_texture = make_meadow_texture()
 bark_mats = [
     make_material("Bark | deep brown", (0.105, 0.052, 0.025), 0.94),
     make_material("Bark | warm brown", (0.17, 0.082, 0.038), 0.94),
@@ -110,6 +142,12 @@ for row in range(GRID - 1):
 mesh = bpy.data.meshes.new("10km terrain surface")
 mesh.from_pydata(terrain_vertices, [], terrain_faces)
 mesh.materials.append(ground_mat)
+terrain_uv = mesh.uv_layers.new(name="Meadow terrain UV")
+for polygon in mesh.polygons:
+    for loop_index in polygon.loop_indices:
+        vertex_index = mesh.loops[loop_index].vertex_index
+        vx, vy, _ = terrain_vertices[vertex_index]
+        terrain_uv.data[loop_index].uv = ((vx + HALF) / WORLD_SIZE, (vy + HALF) / WORLD_SIZE)
 terrain = bpy.data.objects.new("Terrain | 10km natural meadow", mesh)
 bpy.context.collection.objects.link(terrain)
 for polygon in mesh.polygons:
@@ -310,7 +348,7 @@ def scatter_ring(count, min_radius, max_radius, detailed, scale_min, scale_max):
 
 scatter_ring(115, 260, 1150, True, 1.05, 1.65)
 scatter_ring(260, 1150, 3100, False, 0.95, 1.55)
-for _ in range(650):
+for _ in range(1800):
     x = random.uniform(-HALF + 100, HALF - 100)
     y = random.uniform(-HALF + 100, HALF - 100)
     distance = math.hypot(x, y)
@@ -400,4 +438,4 @@ bpy.context.view_layer.objects.active = terrain
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "environment.glb"),
                           export_format="GLB", use_selection=True)
 
-print("Generated 10 km x 10 km world; 1,025 trees across three distance bands; 115 hero trees with detailed branching, roots, individual cupped leaves and packed bark grain; 100,000 grass clumps near spawn.")
+print("Generated 10 km x 10 km world; 2,175 trees across three distance bands; 115 hero trees with detailed branching, roots, individual cupped leaves and packed bark grain; 100,000 grass clumps near spawn.")
