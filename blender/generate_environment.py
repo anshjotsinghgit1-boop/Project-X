@@ -307,7 +307,7 @@ def make_tree(x, y, scale, species, detailed):
                     terminal_points.append((twig_end, twig_angle))
 
     # Individual leaf meshes gathered around branch tips, not primitive spheres.
-    leaves_per_tip = random.randint(9, 15) if detailed else random.randint(2, 3)
+    leaves_per_tip = random.randint(5, 8) if detailed else random.randint(1, 2)
     for tip, branch_angle in terminal_points:
         for _ in range(leaves_per_tip):
             angle = branch_angle + random.uniform(-2.8, 2.8)
@@ -322,7 +322,7 @@ def make_tree(x, y, scale, species, detailed):
 
     # Small interior foliage fills gaps while preserving an uneven crown silhouette.
     if detailed:
-        for _ in range(70):
+        for _ in range(35):
             angle = random.random() * math.tau
             radius = scale * random.uniform(0.35, 1.25)
             center = Vector((x + math.cos(angle) * radius,
