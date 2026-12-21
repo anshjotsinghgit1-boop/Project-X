@@ -34,6 +34,7 @@ func _input(event: InputEvent) -> void:
         _move_input = Vector2(drag.x, drag.y).limit_length(1.0)
 
 func _ready() -> void:
+    _setup_keyboard_controls()
     if ResourceLoader.exists("res://assets/character.glb"):
         var character_scene := load("res://assets/character.glb") as PackedScene
         if character_scene:
@@ -41,6 +42,22 @@ func _ready() -> void:
             add_child(model)
             $Body.visible = false
     _create_mobile_controls()
+
+func _setup_keyboard_controls() -> void:
+    var bindings := {
+        "move_left": [KEY_A, KEY_LEFT],
+        "move_right": [KEY_D, KEY_RIGHT],
+        "move_forward": [KEY_W, KEY_UP],
+        "move_back": [KEY_S, KEY_DOWN]
+    }
+    for action in bindings:
+        if not InputMap.has_action(action):
+            InputMap.add_action(action)
+        for keycode in bindings[action]:
+            var key_event := InputEventKey.new()
+            key_event.physical_keycode = keycode
+            if not InputMap.action_has_event(action, key_event):
+                InputMap.action_add_event(action, key_event)
 
 func _create_mobile_controls() -> void:
     var layer := CanvasLayer.new()
@@ -129,7 +146,7 @@ func _jump() -> void:
 func _physics_process(delta: float) -> void:
     var input_dir := _move_input
     if input_dir.length() < 0.08:
-        input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+        input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
     var local_dir := Vector3(input_dir.x, 0.0, input_dir.y)
     var direction := (global_transform.basis * local_dir).normalized()
     var speed := walk_speed * (sprint_multiplier if _sprinting else 1.0)
