@@ -2,6 +2,10 @@ name: Generate Blender Assets
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'blender/**'
+      - '.github/workflows/generate-assets.yml'
 
 permissions:
   contents: write
