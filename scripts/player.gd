@@ -13,6 +13,25 @@ extends CharacterBody3D
 var _move_input := Vector2.ZERO
 var _sprinting := false
 var _look_touch_index := -1
+var _move_touch_index := -1
+var _move_touch_origin := Vector2.ZERO
+var _move_touch_radius := 105.0
+
+# Handle movement directly on the player so movement does not depend on
+# the joystick Control receiving GUI events correctly on every Android device.
+func _input(event: InputEvent) -> void:
+    var screen_width := get_viewport().get_visible_rect().size.x
+    if event is InputEventScreenTouch:
+        if event.pressed and _move_touch_index == -1 and event.position.x < screen_width * 0.48:
+            _move_touch_index = event.index
+            _move_touch_origin = event.position
+            _move_input = Vector2.ZERO
+        elif not event.pressed and event.index == _move_touch_index:
+            _move_touch_index = -1
+            _move_input = Vector2.ZERO
+    elif event is InputEventScreenDrag and event.index == _move_touch_index:
+        var drag := (event.position - _move_touch_origin) / _move_touch_radius
+        _move_input = Vector2(drag.x, drag.y).limit_length(1.0)
 
 func _ready() -> void:
     if ResourceLoader.exists("res://assets/character.glb"):
