@@ -245,7 +245,7 @@ def add_leaf(center, direction, size, material_id, leaf_style=0):
 
 def make_tree(x, y, scale, species, detailed):
     ground_z = terrain_height(x, y)
-    height = scale * random.uniform(8.2, 10.4) * (1.20 if species == 1 else 1.0)
+    height = scale * random.uniform(12.3, 15.6) * (1.20 if species == 1 else 1.0)
     bark_id = species % len(bark_mats)
     # A subtly wandering trunk, with a broad root flare.
     lean_x, lean_y = random.uniform(-0.055, 0.055), random.uniform(-0.055, 0.055)
