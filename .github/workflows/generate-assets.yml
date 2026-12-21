@@ -15,12 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender
+      - name: Install official Blender
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender
+          BLENDER_VERSION="5.0.1"
+          wget -q "https://download.blender.org/release/Blender5.0/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -O blender.tar.xz
+          tar -xf blender.tar.xz
+          echo "$PWD/blender-${BLENDER_VERSION}-linux-x64" >> "$GITHUB_PATH"
+      - name: Verify Blender GLB exporter dependencies
+        run: blender -b --python-expr "import bpy, numpy; print('Blender', bpy.app.version_string, '| NumPy', numpy.__version__)"
       - name: Generate GLB assets
-        run: blender -b -t 2 --python blender/generate_environment.py
+        run: |
+          mkdir -p assets
+          blender -b -t 2 --python blender/generate_environment.py
+          test -s assets/environment.glb
+          test -s assets/character.glb
+          ls -lh assets/*.glb
       - name: Commit generated assets
         run: |
           git config user.name "github-actions[bot]"
