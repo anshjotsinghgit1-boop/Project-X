@@ -261,8 +261,9 @@ def make_tree(x, y, scale, species, detailed):
     add_tapered_limb(points[2], points[3], base_radius * 0.43, base_radius * 0.12, bark_id, 8)
 
     # Exposed buttress roots, irregularly radiating from the trunk.
-    for root_index in range(5 if detailed else 3):
-        angle = math.tau * root_index / (5 if detailed else 3) + random.uniform(-0.25, 0.25)
+    root_count = 5 if detailed else 2
+    for root_index in range(root_count):
+        angle = math.tau * root_index / root_count + random.uniform(-0.25, 0.25)
         reach = scale * random.uniform(0.65, 1.15)
         root_end = Vector((x + math.cos(angle) * reach, y + math.sin(angle) * reach,
                            ground_z + random.uniform(0.025, 0.09) * scale))
@@ -270,7 +271,7 @@ def make_tree(x, y, scale, species, detailed):
         add_tapered_limb(root_start, root_end, base_radius * 0.43, base_radius * 0.035, bark_id, 6)
 
     # Primary limbs emerge at different heights and grow out/up.
-    primary_count = random.randint(7, 10) if detailed else random.randint(5, 7)
+    primary_count = random.randint(7, 10) if detailed else random.randint(4, 5)
     terminal_points = []
     for branch_index in range(primary_count):
         angle = math.tau * branch_index / primary_count + random.uniform(-0.32, 0.32)
@@ -283,7 +284,7 @@ def make_tree(x, y, scale, species, detailed):
         add_tapered_limb(start, end, base_radius * random.uniform(0.25, 0.38),
                          base_radius * 0.07, bark_id, 7)
         # Secondary and tertiary branchlets form an irregular natural crown.
-        fork_count = random.randint(2, 3) if detailed else 2
+        fork_count = random.randint(2, 3) if detailed else 1
         for fork in range(fork_count):
             fork_angle = angle + random.uniform(-1.05, 1.05)
             fork_start = start.lerp(end, random.uniform(0.48, 0.88))
@@ -306,7 +307,7 @@ def make_tree(x, y, scale, species, detailed):
                     terminal_points.append((twig_end, twig_angle))
 
     # Individual leaf meshes gathered around branch tips, not primitive spheres.
-    leaves_per_tip = random.randint(9, 15) if detailed else random.randint(4, 7)
+    leaves_per_tip = random.randint(9, 15) if detailed else random.randint(2, 3)
     for tip, branch_angle in terminal_points:
         for _ in range(leaves_per_tip):
             angle = branch_angle + random.uniform(-2.8, 2.8)
