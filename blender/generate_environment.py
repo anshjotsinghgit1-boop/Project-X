@@ -1,147 +1,345 @@
-import bpy, math, random, os
+import bpy
+import math
+import random
+import os
 from mathutils import Vector
 
-random.seed(240619)
-OUT=os.path.abspath(os.path.join(os.path.dirname(__file__),"..","assets"))
-os.makedirs(OUT,exist_ok=True)
-bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
+# Project X — procedural natural environment generator.
+# Blender 5.x, headless/GitHub Actions compatible.
+# 10 km x 10 km terrain; detailed near-field vegetation; lightweight distant vegetation.
 
-def mat(name,color,rough=0.86):
- m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
- p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*color,1); p.inputs["Roughness"].default_value=rough
- return m
-soil=mat("Procedural grassland ground",(.055,.16,.035))
-# Layered noise gives the entire 10 km terrain a grass-like green ground texture.
-nt=soil.node_tree
-bs=nt.nodes.get("Principled BSDF")
-noise=nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=48.0; noise.inputs["Detail"].default_value=4.0; noise.inputs["Roughness"].default_value=.78
-ramp=nt.nodes.new("ShaderNodeValToRGB")
-ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[0].color=(.018,.065,.012,1)
-ramp.color_ramp.elements[1].position=.78; ramp.color_ramp.elements[1].color=(.12,.25,.035,1)
-mid=ramp.color_ramp.elements.new(.5); mid.color=(.045,.14,.022,1)
-nt.links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"],bs.inputs["Base Color"])
-bs.inputs["Roughness"].default_value=.96
-grass=[mat("Grass deep",(.025,.12,.025)),mat("Grass meadow",(.07,.22,.035)),mat("Grass sunlit",(.18,.31,.055))]
-bark=mat("Tree bark",(.13,.07,.035))
-leaves=[mat("Foliage dark",(.025,.13,.035)),mat("Foliage green",(.06,.23,.05)),mat("Foliage light",(.14,.31,.07))]
-stone=mat("Mountain stone",(.24,.27,.25))
-skin=mat("Character skin",(.58,.36,.23)); shirt=mat("Character shirt",(.10,.19,.29)); pants=mat("Character trousers",(.07,.08,.10)); shoes=mat("Character shoes",(.02,.02,.02))
+SEED = 240619
+random.seed(SEED)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+OUT = os.path.join(ROOT, "assets")
+os.makedirs(OUT, exist_ok=True)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
 
-def height(x,y):
- return 18.0*math.sin(x*.00055)*math.cos(y*.00047)+9.0*math.sin(y*.0010+x*.0003)+4.0*math.cos(x*.0013-y*.0008)
+WORLD_SIZE = 10000.0
+HALF = WORLD_SIZE * 0.5
 
-# Rolling terrain surface.
-N=301; S=10000; v=[]; f=[]
-for j in range(N):
- y=-S/2+S*j/(N-1)
- for i in range(N):
-  x=-S/2+S*i/(N-1); v.append((x,y,height(x,y)))
-for j in range(N-1):
- for i in range(N-1):
-  a=j*N+i; f.append((a,a+1,a+N+1,a+N))
-me=bpy.data.meshes.new("Rolling terrain"); me.from_pydata(v,[],f); me.materials.append(soil)
-terrain=bpy.data.objects.new("Terrain | rolling meadow",me); bpy.context.collection.objects.link(terrain)
-for p in me.polygons:p.use_smooth=True
+def make_material(name, color, roughness=0.85):
+    material = bpy.data.materials.new(name)
+    material.diffuse_color = (*color, 1.0)
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1.0)
+    shader.inputs["Roughness"].default_value = roughness
+    return material
 
-# Dense mobile meadow: 125,000 crossed grass clumps (250,000 blades).
-gv=[]; gf=[]; mi=[]
-for _ in range(125000):
- x=random.uniform(-150,150); y=random.uniform(-150,150); z=height(x,y)+.015
- for plane in range(2):
-  a=random.random()*math.tau if plane==0 else a+math.pi*.5
-  h=random.uniform(.38,.86); w=random.uniform(.025,.055)
-  dx=math.cos(a)*w; dy=math.sin(a)*w
-  lx=random.uniform(-.11,.11); ly=random.uniform(-.11,.11); k=len(gv)
-  gv += [(x-dx,y-dy,z),(x+dx,y+dy,z),(x+lx,y+ly,z+h*.72),(x+lx*1.25,y+ly*1.25,z+h)]
-  gf += [(k,k+1,k+2),(k+2,k+1,k+3)]
-  mi += [random.randrange(3),random.randrange(3)]
-gm=bpy.data.meshes.new("Dense crossed grass blades"); gm.from_pydata(gv,[],gf)
-for m in grass:gm.materials.append(m)
-for p,i in zip(gm.polygons,mi):p.material_index=i
-go=bpy.data.objects.new("Grass | thick crossed meadow",gm); bpy.context.collection.objects.link(go)
+# Natural, restrained palette. Keep the base colours readable in Godot's GLB import.
+ground_mat = make_material("Meadow | natural green earth", (0.075, 0.145, 0.045), 0.96)
+bark_mats = [
+    make_material("Bark | deep brown", (0.105, 0.052, 0.025), 0.94),
+    make_material("Bark | warm brown", (0.17, 0.082, 0.038), 0.94),
+    make_material("Bark | grey brown", (0.12, 0.105, 0.075), 0.96),
+]
+leaf_mats = [
+    make_material("Leaves | shaded forest green", (0.025, 0.105, 0.025), 0.88),
+    make_material("Leaves | natural green", (0.055, 0.19, 0.035), 0.86),
+    make_material("Leaves | sunlit green", (0.13, 0.27, 0.055), 0.88),
+    make_material("Leaves | young foliage", (0.19, 0.32, 0.075), 0.9),
+]
+grass_mats = [
+    make_material("Grass | deep blades", (0.035, 0.105, 0.018), 0.92),
+    make_material("Grass | meadow blades", (0.075, 0.19, 0.025), 0.9),
+    make_material("Grass | sunlit blades", (0.16, 0.27, 0.045), 0.9),
+]
+stone_mat = make_material("Mountain | weathered stone", (0.22, 0.235, 0.21), 0.98)
+skin = make_material("Character | skin", (0.58, 0.36, 0.23))
+shirt = make_material("Character | shirt", (0.10, 0.19, 0.29))
+pants = make_material("Character | trousers", (0.07, 0.08, 0.10))
+shoes = make_material("Character | shoes", (0.02, 0.02, 0.02))
 
-# Distant irregular mountain ridge.
-mv=[]; mf=[]; rings=18; seg=96
-for r in range(rings):
- t=r/(rings-1); rad=80+420*t
- for i in range(seg):
-  a=math.tau*i/seg; peak=1+.12*math.sin(a*5)+.07*math.sin(a*11)
-  x=rad*math.cos(a); y=rad*math.sin(a)+4500
-  mv.append((x,y,height(x,y)+t*260*peak))
-for r in range(rings-1):
- for i in range(seg):
-  a=r*seg+i; b=r*seg+(i+1)%seg; mf.append((a,b,b+seg,a+seg))
-mm=bpy.data.meshes.new("Mountain ridge"); mm.from_pydata(mv,[],mf); mm.materials.append(stone)
-mount=bpy.data.objects.new("Mountain | distant ridge",mm); bpy.context.collection.objects.link(mount)
+def terrain_height(x, y):
+    broad = 18.0 * math.sin(x * 0.00055) * math.cos(y * 0.00047)
+    rolling = 9.0 * math.sin(y * 0.0010 + x * 0.0003)
+    detail = 4.0 * math.cos(x * 0.0013 - y * 0.0008)
+    return broad + rolling + detail
 
-def tapered_branch(name, start, end, r1, r2, material):
-    a=Vector(start); b=Vector(end); d=b-a
-    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=r1, radius2=r2, depth=d.length, location=(a+b)*.5)
-    o=bpy.context.object; o.name=name; o.data.materials.append(material)
-    o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
-    for p in o.data.polygons:p.use_smooth=True
-    return o
+# Full 10,000 m x 10,000 m landscape.
+terrain_vertices = []
+terrain_faces = []
+GRID = 301
+for row in range(GRID):
+    y = -HALF + WORLD_SIZE * row / (GRID - 1)
+    for col in range(GRID):
+        x = -HALF + WORLD_SIZE * col / (GRID - 1)
+        terrain_vertices.append((x, y, terrain_height(x, y)))
+for row in range(GRID - 1):
+    for col in range(GRID - 1):
+        a = row * GRID + col
+        terrain_faces.append((a, a + 1, a + GRID + 1, a + GRID))
+mesh = bpy.data.meshes.new("10km terrain surface")
+mesh.from_pydata(terrain_vertices, [], terrain_faces)
+mesh.materials.append(ground_mat)
+terrain = bpy.data.objects.new("Terrain | 10km natural meadow", mesh)
+bpy.context.collection.objects.link(terrain)
+for polygon in mesh.polygons:
+    polygon.use_smooth = True
 
-def tree(x,y,s):
-    z=height(x,y)
-    # Slightly irregular tapered trunk with a gentle bend.
-    p0=Vector((x,y,z)); p1=Vector((x+.07*s,y-.03*s,z+1.35*s)); p2=Vector((x-.04*s,y+.04*s,z+2.8*s))
-    tapered_branch("Tree | tapered trunk",p0,p1,.27*s,.19*s,bark)
-    tapered_branch("Tree | upper trunk",p1,p2,.19*s,.075*s,bark)
-    # Several outward-growing branches.
-    for k in range(6):
-        a=math.tau*k/6+random.uniform(-.2,.2)
-        h=random.uniform(1.35,2.45)*s
-        base=Vector((x+random.uniform(-.04,.04)*s,y+random.uniform(-.04,.04)*s,z+h))
-        tip=Vector((x+math.cos(a)*random.uniform(.75,1.2)*s,y+math.sin(a)*random.uniform(.75,1.2)*s,z+h+random.uniform(.55,.95)*s))
-        tapered_branch("Tree | branch",base,tip,.105*s,.025*s,bark)
-    # Irregular canopy made from overlapping foliage clusters, not stacked spheres.
-    for k in range(19):
-        a=random.uniform(0,math.tau); radial=random.uniform(0,.95)*s
-        loc=(x+math.cos(a)*radial,y+math.sin(a)*radial,z+random.uniform(2.25,4.0)*s)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2 if k%3 else 3,radius=1,location=loc)
-        o=bpy.context.object; o.name="Tree | leaf canopy"; o.scale=(random.uniform(.42,.78)*s,random.uniform(.42,.76)*s,random.uniform(.45,.82)*s)
-        o.data.materials.append(random.choice(leaves))
-        for face in o.data.polygons:face.use_smooth=True
+# Detailed individual grass blades in the central playable region.
+# The complete landscape has green ground coverage; dense blade geometry is local
+# to avoid loading hundreds of millions of polygons on a mobile device.
+grass_vertices, grass_faces, grass_indices = [], [], []
+GRASS_CLUMPS = 100000
+GRASS_RADIUS = 350.0
+for _ in range(GRASS_CLUMPS):
+    x = random.uniform(-GRASS_RADIUS, GRASS_RADIUS)
+    y = random.uniform(-GRASS_RADIUS, GRASS_RADIUS)
+    z = terrain_height(x, y) + 0.025
+    for blade in range(3):
+        angle = random.random() * math.tau
+        h = random.uniform(0.32, 0.88)
+        width = random.uniform(0.018, 0.042)
+        lean_x = random.uniform(-0.16, 0.16)
+        lean_y = random.uniform(-0.16, 0.16)
+        dx, dy = math.cos(angle) * width, math.sin(angle) * width
+        start = len(grass_vertices)
+        grass_vertices.extend([
+            (x - dx, y - dy, z),
+            (x + dx, y + dy, z),
+            (x + lean_x * 0.55 - dx * 0.42, y + lean_y * 0.55 - dy * 0.42, z + h * 0.58),
+            (x + lean_x, y + lean_y, z + h),
+        ])
+        grass_faces.extend([(start, start + 1, start + 2), (start + 2, start + 1, start + 3)])
+        grass_indices.extend([random.randrange(3), random.randrange(3)])
+grass_mesh = bpy.data.meshes.new("Individual meadow grass blades")
+grass_mesh.from_pydata(grass_vertices, [], grass_faces)
+for material in grass_mats:
+    grass_mesh.materials.append(material)
+for polygon, material_index in zip(grass_mesh.polygons, grass_indices):
+    polygon.material_index = material_index
+grass_object = bpy.data.objects.new("Grass | dense 3D central meadow", grass_mesh)
+bpy.context.collection.objects.link(grass_object)
 
-# Fewer, much taller trees with broad crowns, placed across the playable landscape.
-for _ in range(24):
-    x=random.uniform(-1800,1800); y=random.uniform(-1800,1800)
-    if abs(x)>220 or abs(y)>220: tree(x,y,random.uniform(3.0,5.0))
+# Accumulate tree geometry into a small number of meshes to limit draw calls.
+trunk_vertices, trunk_faces, trunk_material_ids = [], [], []
+foliage_vertices, foliage_faces, foliage_material_ids = [], [], []
 
-# Merge tree parts by material group to keep mobile draw calls manageable.
-for prefixes, merged_name in [
-    (("Tree | tapered trunk", "Tree | upper trunk", "Tree | branch"), "Trees | combined bark"),
-    (("Tree | leaf canopy",), "Trees | combined foliage")
-]:
-    parts=[o for o in bpy.context.scene.objects if any(o.name.startswith(prefix) for prefix in prefixes)]
-    if parts:
-        bpy.ops.object.select_all(action="DESELECT")
-        for obj in parts: obj.select_set(True)
-        bpy.context.view_layer.objects.active=parts[0]
-        bpy.ops.object.join()
-        bpy.context.object.name=merged_name
+def add_tapered_limb(start, end, radius_start, radius_end, material_id, sides=7):
+    a, b = Vector(start), Vector(end)
+    axis = b - a
+    if axis.length < 0.001:
+        return
+    direction = axis.normalized()
+    tangent = direction.cross(Vector((0, 0, 1)))
+    if tangent.length < 0.01:
+        tangent = direction.cross(Vector((0, 1, 0)))
+    tangent.normalize()
+    bitangent = direction.cross(tangent).normalized()
+    base = len(trunk_vertices)
+    for center, radius in ((a, radius_start), (b, radius_end)):
+        for side in range(sides):
+            angle = math.tau * side / sides
+            point = center + radius * (math.cos(angle) * tangent + math.sin(angle) * bitangent)
+            trunk_vertices.append(tuple(point))
+    for side in range(sides):
+        nxt = (side + 1) % sides
+        trunk_faces.append((base + side, base + nxt, base + sides + nxt, base + sides + side))
+        trunk_material_ids.append(material_id)
 
-def ball(name,loc,scale,material):
- bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=1,location=loc)
- o=bpy.context.object; o.name=name; o.scale=scale; o.data.materials.append(material)
- for p in o.data.polygons:p.use_smooth=True
- return o
-ball("Character torso",(0,0,1.35),(.34,.22,.48),shirt)
-ball("Character head",(0,0,2.05),(.19,.18,.23),skin)
-for x,side in [(-.16,"left"),(.16,"right")]:
- ball("Character "+side+" leg",(x,0,.55),(.14,.16,.48),pants)
- ball("Character "+side+" shoe",(x,.09,.12),(.15,.25,.10),shoes)
- ball("Character "+side+" arm",(x*2.7,0,1.37),(.13,.15,.42),shirt)
+def add_leaf(center, direction, size, material_id):
+    # Curved, pointed leaf surface with a raised central vein silhouette.
+    c = Vector(center)
+    d = Vector(direction).normalized()
+    side = d.cross(Vector((0, 0, 1)))
+    if side.length < 0.05:
+        side = d.cross(Vector((0, 1, 0)))
+    side.normalize()
+    length = size
+    width = size * random.uniform(0.24, 0.39)
+    points = [
+        c - d * length * 0.50,
+        c - d * length * 0.20 + side * width * 0.72,
+        c + d * length * 0.12 + side * width,
+        c + d * length * 0.50,
+        c + d * length * 0.12 - side * width,
+        c - d * length * 0.20 - side * width * 0.72,
+    ]
+    # Slightly lift the centre to avoid perfectly flat paper-like leaves.
+    points[2] += Vector((0, 0, size * 0.045))
+    points[4] += Vector((0, 0, size * 0.045))
+    base = len(foliage_vertices)
+    foliage_vertices.extend(tuple(p) for p in points)
+    foliage_faces.append(tuple(base + i for i in range(6)))
+    foliage_faces.append(tuple(base + i for i in reversed(range(6))))
+    foliage_material_ids.extend([material_id, material_id])
 
-chars=[o for o in bpy.context.scene.objects if o.name.startswith("Character")]
+def make_tree(x, y, scale, species, detailed):
+    ground_z = terrain_height(x, y)
+    height = scale * random.uniform(7.2, 9.2)
+    bark_id = species % len(bark_mats)
+    # A subtly wandering trunk, with a broad root flare.
+    lean_x, lean_y = random.uniform(-0.055, 0.055), random.uniform(-0.055, 0.055)
+    points = [
+        Vector((x, y, ground_z)),
+        Vector((x + lean_x * scale * 0.5, y + lean_y * scale * 0.5, ground_z + height * 0.34)),
+        Vector((x + lean_x * scale, y + lean_y * scale, ground_z + height * 0.70)),
+        Vector((x + lean_x * scale * 1.35, y + lean_y * scale * 1.35, ground_z + height)),
+    ]
+    base_radius = scale * random.uniform(0.12, 0.19)
+    add_tapered_limb(points[0], points[1], base_radius * 1.25, base_radius * 0.78, bark_id, 10)
+    add_tapered_limb(points[1], points[2], base_radius * 0.78, base_radius * 0.43, bark_id, 9)
+    add_tapered_limb(points[2], points[3], base_radius * 0.43, base_radius * 0.12, bark_id, 8)
+
+    # Exposed buttress roots, irregularly radiating from the trunk.
+    for root_index in range(5 if detailed else 3):
+        angle = math.tau * root_index / (5 if detailed else 3) + random.uniform(-0.25, 0.25)
+        reach = scale * random.uniform(0.65, 1.15)
+        root_end = Vector((x + math.cos(angle) * reach, y + math.sin(angle) * reach,
+                           ground_z + random.uniform(0.025, 0.09) * scale))
+        root_start = Vector((x, y, ground_z + scale * 0.32))
+        add_tapered_limb(root_start, root_end, base_radius * 0.43, base_radius * 0.035, bark_id, 6)
+
+    # Primary limbs emerge at different heights and grow out/up.
+    primary_count = random.randint(7, 10) if detailed else random.randint(5, 7)
+    terminal_points = []
+    for branch_index in range(primary_count):
+        angle = math.tau * branch_index / primary_count + random.uniform(-0.32, 0.32)
+        fraction = random.uniform(0.43, 0.84)
+        start = points[0].lerp(points[3], fraction)
+        reach = scale * random.uniform(1.05, 1.85)
+        rise = scale * random.uniform(0.45, 1.15)
+        end = start + Vector((math.cos(angle) * reach, math.sin(angle) * reach, rise))
+        add_tapered_limb(start, end, base_radius * random.uniform(0.25, 0.38),
+                         base_radius * 0.07, bark_id, 7)
+        # Secondary and tertiary branchlets form an irregular natural crown.
+        fork_count = random.randint(2, 3) if detailed else 2
+        for fork in range(fork_count):
+            fork_angle = angle + random.uniform(-1.05, 1.05)
+            fork_start = start.lerp(end, random.uniform(0.48, 0.88))
+            fork_length = scale * random.uniform(0.65, 1.12)
+            fork_end = fork_start + Vector((math.cos(fork_angle) * fork_length,
+                                            math.sin(fork_angle) * fork_length,
+                                            scale * random.uniform(0.35, 0.85)))
+            add_tapered_limb(fork_start, fork_end, base_radius * 0.105,
+                             base_radius * 0.018, bark_id, 6)
+            terminal_points.append((fork_end, fork_angle))
+            if detailed:
+                for twig in range(2):
+                    twig_angle = fork_angle + random.uniform(-0.9, 0.9)
+                    twig_start = fork_start.lerp(fork_end, random.uniform(0.55, 0.92))
+                    twig_end = twig_start + Vector((math.cos(twig_angle) * scale * 0.42,
+                                                    math.sin(twig_angle) * scale * 0.42,
+                                                    scale * random.uniform(0.22, 0.52)))
+                    add_tapered_limb(twig_start, twig_end, base_radius * 0.035,
+                                     base_radius * 0.004, bark_id, 5)
+                    terminal_points.append((twig_end, twig_angle))
+
+    # Individual leaf meshes gathered around branch tips, not primitive spheres.
+    leaves_per_tip = random.randint(9, 15) if detailed else random.randint(4, 7)
+    for tip, branch_angle in terminal_points:
+        for _ in range(leaves_per_tip):
+            angle = branch_angle + random.uniform(-2.8, 2.8)
+            direction = Vector((math.cos(angle), math.sin(angle), random.uniform(-0.15, 0.85)))
+            offset = Vector((random.uniform(-0.32, 0.32) * scale,
+                             random.uniform(-0.32, 0.32) * scale,
+                             random.uniform(-0.18, 0.34) * scale))
+            leaf_center = tip + offset
+            leaf_size = scale * random.uniform(0.12, 0.23)
+            color_id = random.choices([0, 1, 2, 3], weights=[20, 48, 25, 7])[0]
+            add_leaf(leaf_center, direction, leaf_size, color_id)
+
+    # Small interior foliage fills gaps while preserving an uneven crown silhouette.
+    if detailed:
+        for _ in range(70):
+            angle = random.random() * math.tau
+            radius = scale * random.uniform(0.35, 1.25)
+            center = Vector((x + math.cos(angle) * radius,
+                             y + math.sin(angle) * radius,
+                             ground_z + height * random.uniform(0.58, 1.05)))
+            direction = Vector((math.cos(angle), math.sin(angle), random.uniform(-0.1, 0.8)))
+            add_leaf(center, direction, scale * random.uniform(0.12, 0.20),
+                     random.choices([0, 1, 2, 3], weights=[18, 48, 27, 7])[0])
+
+# Tree distribution spans the complete 10 km map. Detailed trees are concentrated
+# within the main playable region; distant trees use fewer branches and leaves.
+TREE_COUNT = 220
+for index in range(TREE_COUNT):
+    x = random.uniform(-HALF + 120, HALF - 120)
+    y = random.uniform(-HALF + 120, HALF - 120)
+    distance = math.sqrt(x * x + y * y)
+    if distance < 220:
+        continue  # keep the player spawn clear
+    detailed = distance < 1800 and random.random() < 0.72
+    species = random.randrange(3)
+    scale = random.uniform(0.9, 1.45) if detailed else random.uniform(0.75, 1.3)
+    make_tree(x, y, scale, species, detailed)
+
+def create_mesh_object(name, vertices, faces, materials, indices=None):
+    data = bpy.data.meshes.new(name + " mesh")
+    data.from_pydata(vertices, [], faces)
+    for material in materials:
+        data.materials.append(material)
+    if indices:
+        for polygon, index in zip(data.polygons, indices):
+            polygon.material_index = index
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    for polygon in data.polygons:
+        polygon.use_smooth = True
+    return obj
+
+create_mesh_object("Trees | detailed branching trunks and roots",
+                   trunk_vertices, trunk_faces, bark_mats, trunk_material_ids)
+create_mesh_object("Trees | individual natural leaf geometry",
+                   foliage_vertices, foliage_faces, leaf_mats, foliage_material_ids)
+
+# Distant ridge placed near the far edge of the world.
+mountain_vertices, mountain_faces = [], []
+RINGS, SEGMENTS = 22, 128
+for ring in range(RINGS):
+    t = ring / (RINGS - 1)
+    radius = 110 + 440 * t
+    for segment in range(SEGMENTS):
+        angle = math.tau * segment / SEGMENTS
+        irregular = 1 + 0.13 * math.sin(angle * 5) + 0.065 * math.sin(angle * 13)
+        px = radius * irregular * math.cos(angle)
+        py = radius * irregular * math.sin(angle) + 4500
+        peak = 1 + 0.12 * math.sin(angle * 7) + 0.06 * math.cos(angle * 17)
+        mountain_vertices.append((px, py, terrain_height(px, py) + t * 300 * peak))
+for ring in range(RINGS - 1):
+    for segment in range(SEGMENTS):
+        a = ring * SEGMENTS + segment
+        b = ring * SEGMENTS + (segment + 1) % SEGMENTS
+        mountain_faces.append((a, b, b + SEGMENTS, a + SEGMENTS))
+create_mesh_object("Mountain | distant irregular ridge",
+                   mountain_vertices, mountain_faces, [stone_mat])
+
+def make_ball(name, location, scale, material):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    obj.data.materials.append(material)
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    return obj
+
+make_ball("Character torso", (0, 0, 1.35), (0.34, 0.22, 0.48), shirt)
+make_ball("Character head", (0, 0, 2.05), (0.19, 0.18, 0.23), skin)
+for px, side in [(-0.16, "left"), (0.16, "right")]:
+    make_ball("Character " + side + " leg", (px, 0, 0.55), (0.14, 0.16, 0.48), pants)
+    make_ball("Character " + side + " shoe", (px, 0.09, 0.12), (0.15, 0.25, 0.10), shoes)
+    make_ball("Character " + side + " arm", (px * 2.7, 0, 1.37), (0.13, 0.15, 0.42), shirt)
+
+# Export the player separately, then the full environment.
+character_objects = [obj for obj in bpy.context.scene.objects if obj.name.startswith("Character")]
 bpy.ops.object.select_all(action="DESELECT")
-for o in chars:o.select_set(True)
-bpy.context.view_layer.objects.active=chars[0]
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"character.glb"),export_format="GLB",use_selection=True)
+for obj in character_objects:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active = character_objects[0]
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "character.glb"),
+                          export_format="GLB", use_selection=True)
+
 bpy.ops.object.select_all(action="DESELECT")
-for o in bpy.context.scene.objects:
- if not o.name.startswith("Character"):o.select_set(True)
-bpy.context.view_layer.objects.active=terrain
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"environment.glb"),export_format="GLB",use_selection=True)
-print("Generated 10 km x 10 km grassland, 125,000 near-field grass clumps, and 24 large trees.")
+for obj in bpy.context.scene.objects:
+    if not obj.name.startswith("Character"):
+        obj.select_set(True)
+bpy.context.view_layer.objects.active = terrain
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "environment.glb"),
+                          export_format="GLB", use_selection=True)
+
+print("Generated 10 km x 10 km world, 220 distributed trees with detailed branching and individual leaves, and 100,000 grass clumps near spawn.")
