@@ -66,7 +66,7 @@ for r in range(rings):
  t=r/(rings-1); rad=80+420*t
  for i in range(seg):
   a=math.tau*i/seg; peak=1+.12*math.sin(a*5)+.07*math.sin(a*11)
-  x=rad*math.cos(a); y=rad*math.sin(a)+57
+  x=rad*math.cos(a); y=rad*math.sin(a)+4500
   mv.append((x,y,height(x,y)+t*260*peak))
 for r in range(rings-1):
  for i in range(seg):
