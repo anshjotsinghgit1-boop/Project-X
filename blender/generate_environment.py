@@ -35,7 +35,7 @@ for p in me.polygons:p.use_smooth=True
 
 # Thick meadow: 90,000 clumps, each with two crossed blades.
 gv=[]; gf=[]; mi=[]
-for _ in range(90000):
+for _ in range(125000):
  x=random.uniform(-49,49); y=random.uniform(-49,49); z=height(x,y)+.015
  for plane in range(2):
   a=random.random()*math.tau if plane==0 else a+math.pi*.5
@@ -64,16 +64,39 @@ for r in range(rings-1):
 mm=bpy.data.meshes.new("Mountain ridge"); mm.from_pydata(mv,[],mf); mm.materials.append(stone)
 mount=bpy.data.objects.new("Mountain | distant ridge",mm); bpy.context.collection.objects.link(mount)
 
+def tapered_branch(name, start, end, r1, r2, material):
+    a=Vector(start); b=Vector(end); d=b-a
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=r1, radius2=r2, depth=d.length, location=(a+b)*.5)
+    o=bpy.context.object; o.name=name; o.data.materials.append(material)
+    o.rotation_mode='QUATERNION'; o.rotation_quaternion=d.to_track_quat('Z','Y')
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+
 def tree(x,y,s):
- z=height(x,y)
- bpy.ops.mesh.primitive_cone_add(vertices=10,radius1=.22*s,radius2=.11*s,depth=2.5*s,location=(x,y,z+1.25*s))
- bpy.context.object.name="Tree trunk"; bpy.context.object.data.materials.append(bark)
- for layer in range(3):
-  bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=1,location=(x+random.uniform(-.2,.2)*s,y+random.uniform(-.2,.2)*s,z+(2.0+layer*.52)*s))
-  o=bpy.context.object; o.name="Tree foliage"; o.scale=(1.1*s,1.0*s,.95*s); o.data.materials.append(random.choice(leaves))
-for _ in range(42):
- x=random.uniform(-46,46); y=random.uniform(-43,43)
- if abs(x)>8 or abs(y)>8: tree(x,y,random.uniform(.8,1.5))
+    z=height(x,y)
+    # Slightly irregular tapered trunk with a gentle bend.
+    p0=Vector((x,y,z)); p1=Vector((x+.07*s,y-.03*s,z+1.35*s)); p2=Vector((x-.04*s,y+.04*s,z+2.8*s))
+    tapered_branch("Tree | tapered trunk",p0,p1,.27*s,.19*s,bark)
+    tapered_branch("Tree | upper trunk",p1,p2,.19*s,.075*s,bark)
+    # Several outward-growing branches.
+    for k in range(6):
+        a=math.tau*k/6+random.uniform(-.2,.2)
+        h=random.uniform(1.35,2.45)*s
+        base=Vector((x+random.uniform(-.04,.04)*s,y+random.uniform(-.04,.04)*s,z+h))
+        tip=Vector((x+math.cos(a)*random.uniform(.75,1.2)*s,y+math.sin(a)*random.uniform(.75,1.2)*s,z+h+random.uniform(.55,.95)*s))
+        tapered_branch("Tree | branch",base,tip,.105*s,.025*s,bark)
+    # Irregular canopy made from overlapping foliage clusters, not stacked spheres.
+    for k in range(19):
+        a=random.uniform(0,math.tau); radial=random.uniform(0,.95)*s
+        loc=(x+math.cos(a)*radial,y+math.sin(a)*radial,z+random.uniform(2.25,4.0)*s)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2 if k%3 else 3,radius=1,location=loc)
+        o=bpy.context.object; o.name="Tree | leaf canopy"; o.scale=(random.uniform(.42,.78)*s,random.uniform(.42,.76)*s,random.uniform(.45,.82)*s)
+        o.data.materials.append(random.choice(leaves))
+        for face in o.data.polygons:face.use_smooth=True
+
+for _ in range(58):
+    x=random.uniform(-47,47); y=random.uniform(-44,44)
+    if abs(x)>8 or abs(y)>8: tree(x,y,random.uniform(.85,1.65))
 
 def ball(name,loc,scale,material):
  bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=1,location=loc)
@@ -97,4 +120,4 @@ for o in bpy.context.scene.objects:
  if not o.name.startswith("Character"):o.select_set(True)
 bpy.context.view_layer.objects.active=terrain
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"environment.glb"),export_format="GLB",use_selection=True)
-print("Generated environment and character with 90,000 crossed grass clumps.")
+print("Generated environment and character with 125,000 crossed grass clumps.")
