@@ -1,0 +1,30 @@
+name: Generate Blender Assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate GLB assets
+        run: blender -b -t 2 --python blender/generate_environment.py
+      - name: Commit generated assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/environment.glb assets/character.glb
+          if git diff --cached --quiet; then
+            echo "No asset changes."
+          else
+            git commit -m "Generate Blender environment and character assets"
+            git push
+          fi
